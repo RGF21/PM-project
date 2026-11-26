@@ -1,0 +1,37 @@
+{% extends "base.html" %}
+{% block title %}My courses{% endblock %}
+{% block content %}
+<div class="page-head">
+  <h1>My courses</h1>
+  <a class="button primary" href="{{ url_for('professor.grade_new') }}">+ New grade</a>
+</div>
+{% if not courses %}
+  <div class="empty"><p>You are not teaching any course yet.</p></div>
+{% endif %}
+{% for c in courses %}
+<section class="card">
+  <div class="card-head">
+    <h2>{{ c.nom_cours }}</h2>
+    <span class="muted">Coefficient {{ c.coefficient }} · {{ c.inscriptions|length }} students enrolled</span>
+  </div>
+  {% if c.evaluations %}
+  <table>
+    <thead><tr><th>Date</th><th>Evaluation</th><th>Type</th><th class="num">Grades entered</th><th></th></tr></thead>
+    <tbody>
+    {% for ev in c.evaluations %}
+      <tr>
+        <td>{{ ev.date.strftime('%d.%m.%Y') }}</td>
+        <td>{{ ev.titre }}</td>
+        <td>{{ ev.type }}</td>
+        <td class="num">{{ ev.notes|length }} / {{ c.inscriptions|length }}</td>
+        <td><a href="{{ url_for('professor.evaluation_detail', id_evaluation=ev.id_evaluation) }}">Manage grades</a></td>
+      </tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  {% else %}
+  <p class="muted">No evaluations for this course yet.</p>
+  {% endif %}
+</section>
+{% endfor %}
+{% endblock %}

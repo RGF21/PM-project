@@ -1,0 +1,34 @@
+{% extends "base.html" %}
+{% block title %}{{ evaluation.titre }}{% endblock %}
+{% block content %}
+<p><a href="{{ url_for('professor.dashboard') }}">← Back to my courses</a></p>
+<h1>{{ evaluation.titre }}</h1>
+<p class="muted">{{ evaluation.cours.nom_cours }} · {{ evaluation.type }} · {{ evaluation.date.strftime('%d.%m.%Y') }}</p>
+<section class="card">
+  {% if not students %}
+    <p class="muted">No students enrolled in this course.</p>
+  {% else %}
+  <table>
+    <thead><tr><th>Student no.</th><th>Name</th><th class="num">Grade</th><th>Comment</th><th></th></tr></thead>
+    <tbody>
+    {% for s in students %}
+      {% set n = notes.get(s.id_utilisateur) %}
+      <tr>
+        <td>{{ s.numero_etudiant }}</td>
+        <td>{{ s.utilisateur.nom }} {{ s.utilisateur.prenom }}</td>
+        <td class="num">{% if n %}<span class="grade {{ 'low' if n.valeur_note < 10 else 'ok' }}">{{ n.valeur_note }}</span>/20{% else %}<span class="muted">—</span>{% endif %}</td>
+        <td>{{ n.commentaire if n and n.commentaire else '' }}</td>
+        <td>
+          {% if n %}
+            <a href="{{ url_for('professor.grade_edit', id_etudiant=s.id_utilisateur, id_evaluation=evaluation.id_evaluation) }}">Edit</a>
+          {% else %}
+            <a href="{{ url_for('professor.grade_new', id_etudiant=s.id_utilisateur, id_evaluation=evaluation.id_evaluation) }}">Add grade</a>
+          {% endif %}
+        </td>
+      </tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  {% endif %}
+</section>
+{% endblock %}
