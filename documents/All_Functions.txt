@@ -1,0 +1,300 @@
+GRADE MANAGEMENT SYSTEM - ALL FUNCTIONS
+========================================
+
+The application has 76 functions, in 5 Python files.
+
+app.py - the website: the pages and small helpers
+-------------------------------------------------
+1. def make_dictionary(rows, key)
+   What it does: Turns a list of rows into a dictionary: {value of "key": row}.
+
+2. def calculate_average(numbers)
+   What it does: Calculates the average of a list of numbers (rounded to 2 decimals).
+
+3. def group_grades_by_course(grades)
+   What it does: Groups the grades of a student by course and adds the average of each course.
+
+4. def get_my_evaluation(user, id_evaluation)
+   What it does: Gets an evaluation of the logged-in professor. Error 404 if it does not exist, error 403 if it belongs to another professor.
+
+5. def read_grade_form()
+   What it does: Reads the grade form. For a GET request the values come from the address (?a=b), for a POST request they come from the submitted form.
+
+6. def check_new_grade_form(form, evaluation)
+   What it does: Checks the "new grade" form. Returns (value, comment, list of error messages).
+
+7. def flash_errors(errors)
+   What it does: Shows each error message in a red box on the next page.
+
+8. def show_new_grade_form(user, form, status_code=200)
+   What it does: Shows the "new grade" form page (used for the first display and after an error).
+
+9. def index()
+   What it does: Home page "/": sends each visitor to the right page.
+
+10. def login()
+   What it does: Login page: shows the form (GET) and checks the e-mail + password (POST).
+
+11. def logout()
+   What it does: Logout: empties the session and goes back to the login page.
+
+12. def health()
+   What it does: Health check used by Docker: answers {"status": "ok"}.
+
+13. def my_grades()
+   What it does: "My grades": all the grades of the logged-in student, grouped by course. The student id always comes from the session, never from the address.
+
+14. def grade_detail(id_evaluation)
+   What it does: Details of one grade of the logged-in student.
+
+15. def dashboard()
+   What it does: "My courses": the courses of the professor with their evaluations.
+
+16. def students()
+   What it does: "Students": list of the professor's students, with a search box.
+
+17. def student_detail(id_etudiant)
+   What it does: All the grades of one student (only in the courses of this professor).
+
+18. def evaluation_detail(id_evaluation)
+   What it does: One evaluation: the list of its students and their grades.
+
+19. def grade_new()
+   What it does: "New grade": shows the form (GET) and saves the new grade (POST).
+
+20. def grade_edit(id_etudiant, id_evaluation)
+   What it does: "Edit grade": shows the form (GET) and saves the change (POST).
+
+21. def add_security_headers(response)
+   What it does: Adds security headers to every answer (runs after each page).
+
+22. def error_403(error)
+   What it does: Error 403: the user is logged in but is not allowed to see this page.
+
+23. def error_404(error)
+   What it does: Error 404: page not found.
+
+24. def error_500(error)
+   What it does: Error 500: unexpected error in our code.
+
+25. def error_csrf(error)
+   What it does: Error 400: the CSRF token of a form is missing or wrong.
+
+
+auth.py - passwords, who is logged in, who may open which page
+--------------------------------------------------------------
+1. def hash_password(password)
+   What it does: Turns a password into a "hash": a scrambled text that cannot be turned back. We store the hash in the database, never the real password.
+
+2. def check_password(password, stored_hash)
+   What it does: Checks if a typed password matches the stored hash. Returns True or False.
+
+3. def get_logged_in_user()
+   What it does: Returns the logged-in user (a dictionary) or None if nobody is logged in.
+
+4. def log_user_in(user)
+   What it does: Logs the user in: starts a fresh session and remembers who the user is.
+
+5. def log_user_out()
+   What it does: Logs the user out: empties the session.
+
+6. def is_student(user)
+   What it does: True if the user is a student.
+
+7. def is_professor(user)
+   What it does: True if the user is a professor.
+
+8. def home_url(user)
+   What it does: Returns the home page address of this user (depends on the role).
+
+9. def check_access(user, role)
+   What it does: Checks that the user may open a page reserved for "role".
+      - nobody logged in: sends the visitor to the login page
+      - wrong role: stops with error 403 (access denied)
+      - everything is OK: lets the user in
+
+
+database.py - everything that talks to the PostgreSQL database (SQL)
+--------------------------------------------------------------------
+1. def get_connection()
+   What it does: Opens a new connection to PostgreSQL. Rows come back as dictionaries.
+
+2. def run_query(sql, params=())
+   What it does: Runs a SELECT and returns ALL rows (a list of dictionaries).
+
+3. def run_one(sql, params=())
+   What it does: Runs a query and returns only the FIRST row (or None if there is no row).
+
+4. def run_change(sql, params=())
+   What it does: Runs an INSERT / UPDATE (nothing to return). The "with" saves the change.
+
+5. def wait_for_database()
+   What it does: Waits until PostgreSQL accepts connections (used when Docker starts).
+
+6. def create_tables()
+   What it does: Creates the 7 tables by running the file schema.sql.
+
+7. def find_user_by_email(email)
+   What it does: Finds a user by e-mail (used at login). Returns None if not found.
+
+8. def get_user_by_id(id_utilisateur)
+   What it does: Finds a user by id (used to know who is logged in). Returns None if not found.
+
+9. def get_student(id_etudiant)
+   What it does: Finds one student (user + student data) by id. Returns None if not found.
+
+10. def get_grades_of_student(id_etudiant)
+   What it does: All grades of ONE student, with the evaluation and the course.
+
+11. def get_grade_details(id_etudiant, id_evaluation)
+   What it does: The details of ONE grade of a student (course, evaluation, professor...).
+
+12. def get_courses_of_professor(id_professeur)
+   What it does: The courses of a professor, with the number of enrolled students.
+
+13. def get_courses_shared_with_student(id_professeur, id_etudiant)
+   What it does: The courses of a professor in which ONE given student is enrolled.
+
+14. def get_evaluations_of_course(id_cours)
+   What it does: The evaluations of one course, with how many grades were entered.
+
+15. def get_evaluations_of_professor(id_professeur)
+   What it does: All evaluations of all the courses of a professor (for the "New grade" list).
+
+16. def get_evaluation(id_evaluation)
+   What it does: One evaluation with its course name and the id of the professor who teaches it.
+
+17. def professor_owns_evaluation(id_professeur, evaluation)
+   What it does: True if this professor teaches the course of this evaluation (the evaluation comes from get_evaluation()).
+
+18. def get_students_of_professor(id_professeur, search="")
+   What it does: The students enrolled in at least one course of the professor. "search" can be empty: then we return all of them.
+
+19. def get_students_of_course(id_cours)
+   What it does: The students enrolled in one course.
+
+20. def is_enrolled(id_etudiant, id_cours)
+   What it does: True if the student is enrolled in the course.
+
+21. def get_grade(id_etudiant, id_evaluation)
+   What it does: One grade (one student + one evaluation). Returns None if it does not exist.
+
+22. def get_grades_of_evaluation(id_evaluation)
+   What it does: All the grades of one evaluation.
+
+23. def add_grade(id_etudiant, id_evaluation, valeur_note, commentaire)
+   What it does: Inserts a new grade.
+
+24. def update_grade(id_etudiant, id_evaluation, valeur_note, commentaire)
+   What it does: Changes the value and the comment of an existing grade.
+
+
+validation.py - checks what the professor typed in the grade form
+-----------------------------------------------------------------
+1. def check_grade(text)
+   What it does: Checks a grade typed by the professor: a number from 0 to 20, max 2 decimals. Accepts "14", "14.5" and "14,5".
+
+2. def check_comment(text)
+   What it does: Checks the optional comment (max 1000 characters). Empty comment becomes None.
+
+3. def to_int(text)
+   What it does: Turns text into a whole number. Returns None if it is not a number.
+
+
+seed.py - adds the demo data (accounts, courses, grades)
+--------------------------------------------------------
+1. def create_user(email, nom, prenom, password_hash, role)
+   What it does: Inserts a row in "utilisateur" and returns the new user id.
+
+2. def create_professor(email, nom, prenom, specialite, password_hash)
+   What it does: Creates a professor (a user + a row in "professeur"). Returns the id.
+
+3. def create_student(email, nom, prenom, numero, classe, password_hash)
+   What it does: Creates a student (a user + a row in "etudiant"). Returns the id.
+
+4. def create_course(nom_cours, coefficient, id_professeur)
+   What it does: Creates a course taught by a professor. Returns the course id.
+
+5. def create_evaluation(titre, day, type_, id_cours)
+   What it does: Creates an evaluation (test, exam...) in a course. Returns the evaluation id.
+
+6. def enroll_student(id_etudiant, id_cours)
+   What it does: Enrols a student in a course.
+
+7. def create_all_professors()
+   What it does: Creates all the professors and returns {email: id}.
+
+8. def create_all_students()
+   What it does: Creates all the students and returns {email: id}.
+
+9. def create_all_courses(professor_ids)
+   What it does: Creates all the courses and returns {course name: id}.
+
+10. def create_all_evaluations(course_ids)
+   What it does: Creates all the evaluations and returns {title: id}.
+
+11. def enroll_all_students(student_ids, course_ids)
+   What it does: Enrols every student in his courses.
+
+12. def add_all_grades(student_ids, evaluation_ids)
+   What it does: Adds all the demo grades.
+
+13. def demo_data_exists()
+   What it does: True if the demo data is already in the database.
+
+14. def seed_demo_data()
+   What it does: Inserts the whole demo data. Returns False if it was already there.
+
+15. def main()
+   What it does: Starts the seeding (only if SEED_DEMO_DATA is not "false") and prints the result.
+
+
+tests/ - the automatic tests (they check that everything works)
+---------------------------------------------------------------
+38 test functions.
+
+[tests/conftest.py]
+- def drop_tables() : Deletes all the tables (so each test starts with a clean database).
+- def app() : Before each test: empty database + tables + demo data. Returns the Flask app.
+- def client(app) : A fake browser used to call the pages.
+- def login(client, email, password) : Logs in with an e-mail and a password.
+- def as_student(client) : A browser already logged in as the student Alex.
+- def as_prof(client) : A browser already logged in as the professor Martin.
+- def user_id(email) : Id of a user from his e-mail.
+- def evaluation_id(titre) : Id of an evaluation from its title.
+- def read_grade(id_etudiant, id_evaluation) : Reads one grade directly from the database (None if there is none).
+
+[tests/test_access.py]
+- def test_unauthenticated_is_redirected_to_login(client)
+- def test_login_page_hides_password(client)
+- def test_invalid_login_shows_clear_error(client)
+- def test_student_login_and_logout(client)
+- def test_student_sees_only_own_grades(as_student)
+- def test_student_cannot_open_other_students_grade(app, as_student)
+- def test_student_grade_detail(as_student)
+- def test_empty_state(client)
+- def test_student_gets_403_on_professor_pages(app, as_student)
+- def test_professor_gets_403_on_student_pages(as_prof)
+- def test_login_ignores_redirect_to_other_site(client)
+- def test_security_headers_and_cookie_flags(client)
+- def test_csrf_is_enforced_when_enabled(app, client)
+
+[tests/test_professor.py]
+- def test_search_students(as_prof)
+- def test_create_grade_success(app, as_prof)
+- def test_create_grade_validation(app, as_prof)
+- def test_cannot_create_duplicate_grade(app, as_prof)
+- def test_cannot_grade_student_not_enrolled(app, as_prof)
+- def test_cannot_grade_other_professors_course(app, as_prof)
+- def test_update_grade(app, as_prof)
+- def test_professor_logout(as_prof)
+- def test_professor_pages_open(app, as_prof)
+- def test_unknown_student_is_404(app, as_prof)
+
+[tests/test_security.py]
+- def test_hash_is_argon2id_and_salted()
+- def test_check_password()
+- def test_passwords_not_stored_in_plain_text(app)
+- def test_check_grade()
+- def test_check_comment()
+- def test_to_int()

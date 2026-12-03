@@ -1,0 +1,45 @@
+{% extends "base.html" %}
+{% block title %}Students{% endblock %}
+{% block content %}
+<div class="page-head">
+  <div>
+    <h1>Students</h1>
+    <p class="lede">Students enrolled in at least one of your courses.</p>
+  </div>
+</div>
+<form method="get" class="search">
+  <input type="search" name="q" value="{{ q }}" placeholder="Search by name, student number, email or class" aria-label="Search students">
+  <button type="submit" class="button">Search</button>
+  {% if q %}<a href="{{ url_for('students') }}">Clear</a>{% endif %}
+</form>
+{% if not students %}
+  <div class="empty">
+    <span class="empty-icon" aria-hidden="true"><svg viewBox="0 0 48 48" width="48" height="48" fill="none"><circle cx="22" cy="22" r="9" stroke="currentColor" stroke-width="2"/><path d="m28 28 8 8" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg></span>
+    {% if q %}
+      <p><strong>No student found matching “{{ q }}”.</strong></p>
+      <p class="muted">Check the spelling or search by student number (e.g. E2025001).</p>
+    {% else %}
+      <p>No students are enrolled in your courses yet.</p>
+    {% endif %}
+  </div>
+{% else %}
+<section class="card">
+  <div class="table-wrap">
+  <table>
+    <thead><tr><th>Student no.</th><th>Name</th><th class="col-email">Email</th><th>Class</th><th></th></tr></thead>
+    <tbody>
+    {% for s in students %}
+      <tr>
+        <td>{{ s.numero_etudiant }}</td>
+        <td>{{ s.nom }} {{ s.prenom }}</td>
+        <td class="col-email">{{ s.email }}</td>
+        <td>{{ s.classe }}</td>
+        <td><a class="link-action" href="{{ url_for('student_detail', id_etudiant=s.id_utilisateur) }}">View grades</a></td>
+      </tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  </div>
+</section>
+{% endif %}
+{% endblock %}

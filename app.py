@@ -1,0 +1,410 @@
+"""app.py - the Flask web application (all the pages).
+
+Run by Gunicorn with:  gunicorn app:app
+Each page is a small function. The address of the page is written
+just above it with @app.route(...).
+"""
+import os
+import secrets
+from datetime import timedelta
+
+from flask import Flask, abort, flash, redirect, render_template, request, session, url_for
+from flask_wtf.csrf import CSRFError, CSRFProtect
+
+from auth import (
+    check_access, check_password, get_logged_in_user, home_url,
+    log_user_in, log_user_out, ROLE_PROFESSOR, ROLE_STUDENT,
+)
+from database import (
+    add_grade, find_user_by_email, get_courses_of_professor,
+    get_courses_shared_with_student, get_evaluation, get_evaluations_of_course,
+    get_evaluations_of_professor, get_grade, get_grade_details,
+    get_grades_of_evaluation, get_grades_of_student, get_student,
+    get_students_of_course, get_students_of_professor, is_enrolled,
+    professor_owns_evaluation, update_grade,
+)
+from validation import check_comment, check_grade, to_int
+
+# ---------------------------------------------------------------------------
+# 1. Create the application and its settings
+# ---------------------------------------------------------------------------
+
+app = Flask(__name__)
+
+# SECRET_KEY signs the session cookie. It comes from the environment (.env).
+app.config["SECRET_KEY"] = os.environ.get("SECRET_KEY") or secrets.token_hex(32)
+app.config["SESSION_COOKIE_NAME"] = "gms_session"
+app.config["SESSION_COOKIE_HTTPONLY"] = True      # JavaScript cannot read the cookie
+app.config["SESSION_COOKIE_SAMESITE"] = "Lax"
+app.config["SESSION_COOKIE_SECURE"] = os.environ.get("SESSION_COOKIE_SECURE", "false") == "true"
+app.config["PERMANENT_SESSION_LIFETIME"] = timedelta(hours=1)
+
+# CSRF protection: every form must contain a secret token (see the templates).
+CSRFProtect(app)
+
+
+# ---------------------------------------------------------------------------
+# 2. Small helper functions used by several pages
+# ---------------------------------------------------------------------------
+
+# Turns a list of rows into a dictionary: {value of "key": row}.
+def make_dictionary(rows, key):
+    result = {}
+    for row in rows:
+        result[row[key]] = row
+    return result
+
+
+# Calculates the average of a list of numbers (rounded to 2 decimals).
+def calculate_average(numbers):
+    return round(sum(numbers) / len(numbers), 2)
+
+
+# Groups the grades of a student by course and adds the average of each course.
+def group_grades_by_course(grades):
+    courses = {}
+    for grade in grades:
+        id_cours = grade["id_cours"]
+        if id_cours not in courses:
+            courses[id_cours] = {
+                "nom_cours": grade["nom_cours"],
+                "coefficient": grade["coefficient"],
+                "rows": [],
+            }
+        courses[id_cours]["rows"].append(grade)
+    for course in courses.values():
+        values = [row["valeur_note"] for row in course["rows"]]
+        course["average"] = calculate_average(values)
+    return list(courses.values())
+
+
+# Gets an evaluation of the logged-in professor.
+# Error 404 if it does not exist, error 403 if it belongs to another professor.
+def get_my_evaluation(user, id_evaluation):
+    evaluation = get_evaluation(id_evaluation)
+    if evaluation is None:
+        abort(404)
+    if not professor_owns_evaluation(user["id_utilisateur"], evaluation):
+        abort(403)
+    return evaluation
+
+
+# Reads the grade form. For a GET request the values come from the address (?a=b),
+# for a POST request they come from the submitted form.
+def read_grade_form():
+    source = request.form if request.method == "POST" else request.args
+    return {
+        "id_etudiant": to_int(source.get("id_etudiant")),
+        "id_evaluation": to_int(source.get("id_evaluation")),
+        "valeur_note": source.get("valeur_note", ""),
+        "commentaire": source.get("commentaire", ""),
+    }
+
+
+# Checks the "new grade" form. Returns (value, comment, list of error messages).
+def check_new_grade_form(form, evaluation):
+    errors = []
+    if evaluation is None:
+        errors.append("Please choose an evaluation.")
+    if form["id_etudiant"] is None or get_student(form["id_etudiant"]) is None:
+        errors.append("Please choose a student.")
+    elif evaluation is not None and not is_enrolled(form["id_etudiant"], evaluation["id_cours"]):
+        errors.append("This student is not enrolled in the course of this evaluation.")
+
+    value, error = check_grade(form["valeur_note"])
+    if error:
+        errors.append(error)
+    comment, error = check_comment(form["commentaire"])
+    if error:
+        errors.append(error)
+
+    if not errors and get_grade(form["id_etudiant"], evaluation["id_evaluation"]) is not None:
+        errors.append("This student already has a grade for this evaluation. Use 'Edit' to change it.")
+    return value, comment, errors
+
+
+# Shows each error message in a red box on the next page.
+def flash_errors(errors):
+    for error in errors:
+        flash(error, "error")
+
+
+# Shows the "new grade" form page (used for the first display and after an error).
+def show_new_grade_form(user, form, status_code=200):
+    return render_template(
+        "professor/grade_form.html", mode="new", form=form,
+        students=get_students_of_professor(user["id_utilisateur"]),
+        evaluations=get_evaluations_of_professor(user["id_utilisateur"]),
+    ), status_code
+
+
+# ---------------------------------------------------------------------------
+# 3. Pages for everybody: home, login, logout, health
+# ---------------------------------------------------------------------------
+
+# Home page "/": sends each visitor to the right page.
+@app.route("/")
+def index():
+    user = get_logged_in_user()
+    if user is None:
+        return redirect(url_for("login"))
+    return redirect(home_url(user))
+
+
+# Login page: shows the form (GET) and checks the e-mail + password (POST).
+@app.route("/login", methods=["GET", "POST"])
+def login():
+    user = get_logged_in_user()
+    if user is not None:
+        return redirect(home_url(user))
+
+    if request.method == "GET":
+        return render_template("auth/login.html", email="")
+
+    email = (request.form.get("email") or "").strip().lower()
+    password = request.form.get("password") or ""
+
+    if email == "" or password == "":
+        flash("Please enter your email and password.", "error")
+        return render_template("auth/login.html", email=email), 400
+
+    user = find_user_by_email(email)
+    if user is None or not check_password(password, user["mot_de_passe_hash"]):
+        # Same message for "unknown e-mail" and "wrong password"
+        flash("Invalid email or password.", "error")
+        return render_template("auth/login.html", email=email), 401
+
+    log_user_in(user)
+    flash("Welcome, " + user["prenom"] + "!", "success")
+    return redirect(home_url(user))
+
+
+# Logout: empties the session and goes back to the login page.
+@app.route("/logout", methods=["POST"])
+def logout():
+    log_user_out()
+    flash("You have been logged out.", "success")
+    return redirect(url_for("login"))
+
+
+# Health check used by Docker: answers {"status": "ok"}.
+@app.route("/health")
+def health():
+    return {"status": "ok"}
+
+
+# ---------------------------------------------------------------------------
+# 4. Student pages
+# ---------------------------------------------------------------------------
+
+# "My grades": all the grades of the logged-in student, grouped by course.
+# The student id always comes from the session, never from the address.
+@app.route("/student/grades")
+def my_grades():
+    user = get_logged_in_user()
+    problem = check_access(user, ROLE_STUDENT)
+    if problem:
+        return problem
+
+    grades = get_grades_of_student(user["id_utilisateur"])
+    courses = group_grades_by_course(grades)
+    return render_template("student/grades.html", courses=courses)
+
+
+# Details of one grade of the logged-in student.
+@app.route("/student/grades/<int:id_evaluation>")
+def grade_detail(id_evaluation):
+    user = get_logged_in_user()
+    problem = check_access(user, ROLE_STUDENT)
+    if problem:
+        return problem
+
+    note = get_grade_details(user["id_utilisateur"], id_evaluation)
+    if note is None:
+        # It does not exist OR it belongs to another student: same answer.
+        abort(404)
+    return render_template("student/grade_detail.html", note=note)
+
+
+# ---------------------------------------------------------------------------
+# 5. Professor pages
+# ---------------------------------------------------------------------------
+
+# "My courses": the courses of the professor with their evaluations.
+@app.route("/professor/")
+def dashboard():
+    user = get_logged_in_user()
+    problem = check_access(user, ROLE_PROFESSOR)
+    if problem:
+        return problem
+
+    courses = get_courses_of_professor(user["id_utilisateur"])
+    for course in courses:
+        course["evaluations"] = get_evaluations_of_course(course["id_cours"])
+    return render_template("professor/dashboard.html", courses=courses)
+
+
+# "Students": list of the professor's students, with a search box.
+@app.route("/professor/students")
+def students():
+    user = get_logged_in_user()
+    problem = check_access(user, ROLE_PROFESSOR)
+    if problem:
+        return problem
+
+    search = (request.args.get("q") or "").strip()[:100]
+    found = get_students_of_professor(user["id_utilisateur"], search)
+    return render_template("professor/students.html", students=found, q=search)
+
+
+# All the grades of one student (only in the courses of this professor).
+@app.route("/professor/students/<int:id_etudiant>")
+def student_detail(id_etudiant):
+    user = get_logged_in_user()
+    problem = check_access(user, ROLE_PROFESSOR)
+    if problem:
+        return problem
+
+    student = get_student(id_etudiant)
+    courses = get_courses_shared_with_student(user["id_utilisateur"], id_etudiant)
+    if student is None or len(courses) == 0:
+        abort(404)
+
+    for course in courses:
+        course["evaluations"] = get_evaluations_of_course(course["id_cours"])
+    notes = make_dictionary(get_grades_of_student(id_etudiant), "id_evaluation")
+    return render_template(
+        "professor/student_detail.html", student=student, courses=courses, notes=notes
+    )
+
+
+# One evaluation: the list of its students and their grades.
+@app.route("/professor/evaluations/<int:id_evaluation>")
+def evaluation_detail(id_evaluation):
+    user = get_logged_in_user()
+    problem = check_access(user, ROLE_PROFESSOR)
+    if problem:
+        return problem
+
+    evaluation = get_my_evaluation(user, id_evaluation)
+    enrolled = get_students_of_course(evaluation["id_cours"])
+    notes = make_dictionary(get_grades_of_evaluation(id_evaluation), "id_etudiant")
+    return render_template(
+        "professor/evaluation_detail.html",
+        evaluation=evaluation, students=enrolled, notes=notes,
+    )
+
+
+# "New grade": shows the form (GET) and saves the new grade (POST).
+@app.route("/professor/grades/new", methods=["GET", "POST"])
+def grade_new():
+    user = get_logged_in_user()
+    problem = check_access(user, ROLE_PROFESSOR)
+    if problem:
+        return problem
+
+    form = read_grade_form()
+    if request.method == "GET":
+        return show_new_grade_form(user, form)
+
+    evaluation = None
+    if form["id_evaluation"] is not None:
+        evaluation = get_my_evaluation(user, form["id_evaluation"])
+
+    value, comment, errors = check_new_grade_form(form, evaluation)
+    if errors:
+        flash_errors(errors)
+        return show_new_grade_form(user, form, 400)
+
+    add_grade(form["id_etudiant"], evaluation["id_evaluation"], value, comment)
+    student = get_student(form["id_etudiant"])
+    flash("Grade %.2f/20 saved for %s (%s)." % (value, student["nom_complet"], evaluation["titre"]), "success")
+    return redirect(url_for("evaluation_detail", id_evaluation=evaluation["id_evaluation"]))
+
+
+# "Edit grade": shows the form (GET) and saves the change (POST).
+@app.route("/professor/grades/<int:id_etudiant>/<int:id_evaluation>/edit", methods=["GET", "POST"])
+def grade_edit(id_etudiant, id_evaluation):
+    user = get_logged_in_user()
+    problem = check_access(user, ROLE_PROFESSOR)
+    if problem:
+        return problem
+
+    evaluation = get_my_evaluation(user, id_evaluation)
+    note = get_grade(id_etudiant, id_evaluation)
+    if note is None:
+        abort(404)
+    student = get_student(id_etudiant)
+
+    form = {
+        "id_etudiant": id_etudiant,
+        "id_evaluation": id_evaluation,
+        "valeur_note": str(note["valeur_note"]),
+        "commentaire": note["commentaire"] or "",
+    }
+    if request.method == "GET":
+        return render_template("professor/grade_form.html", mode="edit", form=form,
+                               student=student, evaluation=evaluation)
+
+    form["valeur_note"] = request.form.get("valeur_note", "")
+    form["commentaire"] = request.form.get("commentaire", "")
+    errors = []
+    value, error = check_grade(form["valeur_note"])
+    if error:
+        errors.append(error)
+    comment, error = check_comment(form["commentaire"])
+    if error:
+        errors.append(error)
+
+    if errors:
+        flash_errors(errors)
+        flash("The grade was not changed.", "error")
+        return render_template("professor/grade_form.html", mode="edit", form=form,
+                               student=student, evaluation=evaluation), 400
+
+    update_grade(id_etudiant, id_evaluation, value, comment)
+    flash("Grade updated to %.2f/20 for %s (%s)." % (value, student["nom_complet"], evaluation["titre"]), "success")
+    return redirect(url_for("evaluation_detail", id_evaluation=id_evaluation))
+
+
+# ---------------------------------------------------------------------------
+# 6. Security headers and error pages
+# ---------------------------------------------------------------------------
+
+# Adds security headers to every answer (runs after each page).
+@app.after_request
+def add_security_headers(response):
+    response.headers.setdefault("X-Content-Type-Options", "nosniff")
+    response.headers.setdefault("X-Frame-Options", "DENY")
+    response.headers.setdefault("Referrer-Policy", "same-origin")
+    response.headers.setdefault(
+        "Content-Security-Policy",
+        "default-src 'self'; style-src 'self'; script-src 'self'; frame-ancestors 'none'",
+    )
+    # Pages with grades must not stay in the browser cache (shared school PCs)
+    response.headers.setdefault("Cache-Control", "no-store")
+    return response
+
+
+# Error 403: the user is logged in but is not allowed to see this page.
+@app.errorhandler(403)
+def error_403(error):
+    return render_template("errors/403.html"), 403
+
+
+# Error 404: page not found.
+@app.errorhandler(404)
+def error_404(error):
+    return render_template("errors/404.html"), 404
+
+
+# Error 500: unexpected error in our code.
+@app.errorhandler(500)
+def error_500(error):
+    return render_template("errors/500.html"), 500
+
+
+# Error 400: the CSRF token of a form is missing or wrong.
+@app.errorhandler(CSRFError)
+def error_csrf(error):
+    return render_template("errors/400.html", reason=error.description), 400
