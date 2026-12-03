@@ -1,0 +1,10 @@
+{% extends "base.html" %}
+{% block title %}Not found{% endblock %}
+{% block content %}
+<div class="empty">
+  <span class="empty-icon" aria-hidden="true"><svg viewBox="0 0 48 48" width="48" height="48" fill="none"><circle cx="22" cy="22" r="9" stroke="currentColor" stroke-width="2"/><path d="m28 28 8 8" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg></span>
+  <h1>404 – Not found</h1>
+  <p>This page does not exist or is not available to you.</p>
+  <p><a class="button primary" href="{{ url_for('index') }}">Go to my home page</a></p>
+</div>
+{% endblock %}

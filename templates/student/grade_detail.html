@@ -1,0 +1,22 @@
+{% extends "base.html" %}
+{% block title %}Grade details{% endblock %}
+{% block content %}
+<p><a class="back" href="{{ url_for('my_grades') }}">← Back to my grades</a></p>
+<section class="card narrow">
+  <h1>Grade details</h1>
+  <dl class="details">
+    <dt>Course</dt><dd>{{ note.nom_cours }}</dd>
+    <dt>Evaluation</dt><dd>{{ note.titre }} ({{ note.type }})</dd>
+    <dt>Date</dt><dd>{{ note.date.strftime('%d.%m.%Y') }}</dd>
+    <dt>Grade</dt><dd>
+      <span class="grade big {% if note.valeur_note < 10 %}low{% elif note.valeur_note < 14 %}mid{% else %}ok{% endif %}">{{ note.valeur_note }}</span> / 20
+      <svg class="avg-bar detail-bar" viewBox="0 0 100 8" preserveAspectRatio="none" role="img" aria-label="Grade {{ note.valeur_note }} out of 20">
+        <rect class="avg-bar-track" width="100" height="8" rx="4"/>
+        <rect class="avg-bar-fill {% if note.valeur_note < 10 %}low{% elif note.valeur_note < 14 %}mid{% else %}ok{% endif %}" width="{{ note.valeur_note|float / 20 * 100 }}" height="8" rx="4"/>
+      </svg>
+    </dd>
+    <dt>Comment</dt><dd>{{ note.commentaire or 'No comment.' }}</dd>
+    <dt>Professor</dt><dd>{{ note.nom_professeur }}</dd>
+  </dl>
+</section>
+{% endblock %}

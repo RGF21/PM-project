@@ -1,0 +1,69 @@
+GRADE MANAGEMENT SYSTEM - INSTALL ON UBUNTU (COMMANDS ONLY)
+==========================================================
+
+STEP 1 - Install Docker
+sudo apt update
+sudo apt install -y docker.io docker-compose-v2 unzip
+
+STEP 2 - Download the project from GitHub
+cd ~
+wget https://github.com/RGF21/PM-project/archive/refs/heads/main.zip
+unzip main.zip
+cd PM-project-main
+
+STEP 3 - Create the settings file
+cp .env.example .env
+
+STEP 4 - Start the application
+sudo docker compose up --build -d
+
+STEP 5 - Check that it is running
+sudo docker compose ps
+curl http://localhost:8000/health
+
+STEP 6 - Open the website
+hostname -I
+Open in your browser: http://SERVER_IP:8000
+
+Professor login:  prof.martin@school.lu  /  Prof123!
+Student login:    alex.student@school.lu /  Student123!
+
+USEFUL COMMANDS
+sudo docker compose logs -f app     (see the logs)
+sudo docker compose down            (stop, data is kept)
+sudo docker compose down -v         (stop and delete all data)
+sudo docker compose up --build -d   (rebuild after a code change)
+
+UPDATE FROM AN OLDER VERSION (KEEP YOUR DATA)
+=============================================
+For someone who already installed an older version in ~/PM-project-main.
+The database and your .env settings are kept. Never use "down -v" here.
+
+STEP 1 - Go to the old project and stop it (the data is kept)
+cd ~/PM-project-main
+sudo docker compose down
+
+STEP 2 - Keep the old folder as a backup
+cd ~
+mv PM-project-main PM-project-main-old
+
+STEP 3 - Download the new version from GitHub
+wget -O main.zip https://github.com/RGF21/PM-project/archive/refs/heads/main.zip
+unzip main.zip
+
+STEP 4 - Copy your old settings into the new folder
+cp PM-project-main-old/.env PM-project-main/.env
+(If it says the file does not exist, skip this step: you never created a .env.)
+
+STEP 5 - Build and start the new version
+cd ~/PM-project-main
+sudo docker compose up --build -d
+
+STEP 6 - Check that it works
+sudo docker compose ps
+curl http://localhost:8000/health
+
+The new folder has the same name as the old one, so Docker uses the same
+database and all grades are kept. The tables did not change between versions.
+If your old folder has another name, use that name in STEP 2 and keep the
+new folder with the same name too.

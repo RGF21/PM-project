@@ -1,5 +1,0 @@
-{% extends "base.html" %}
-{% block title %}Bad request{% endblock %}
-{% block content %}
-<div class="empty"><h1>400 – Bad request</h1><p>{{ reason or 'The form could not be processed.' }} Please reload the page and try again.</p><p><a href="{{ url_for('index') }}">Go back</a></p></div>
-{% endblock %}

@@ -1,0 +1,69 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{% block title %}Grade Management System{% endblock %} · GMS</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+  <script src="{{ url_for('static', filename='app.js') }}" defer></script>
+</head>
+<body class="{% block body_class %}{% endblock %}">
+  {% block header %}
+  <header class="topbar">
+    <a class="brand" href="{{ url_for('index') }}">
+      <span class="logo" aria-hidden="true">
+        <svg viewBox="0 0 24 24" width="22" height="22" fill="none">
+          <path d="M3 10.2 12 6l9 4.2-9 4.2L3 10.2Z" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/>
+          <path d="M7 12.2v4.1c0 .2 2.2 2.5 5 2.5s5-2.3 5-2.5v-4.1" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/>
+          <path d="M21 10.5v5.2" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/>
+        </svg>
+      </span>
+      <span class="brand-text"><span class="brand-full">Grade Management System</span><span class="brand-short">GMS</span></span>
+    </a>
+    {% if session.get('user_id') %}
+    {% set path = request.path %}
+    <nav class="nav">
+      {% if session.get('role') == 'professeur' %}
+        <a href="{{ url_for('dashboard') }}" class="{{ 'is-active' if path == '/professor/' or path.startswith('/professor/evaluations') else '' }}" {% if path == '/professor/' %}aria-current="page"{% endif %}>My courses</a>
+        <a href="{{ url_for('students') }}" class="{{ 'is-active' if path.startswith('/professor/students') else '' }}" {% if path.startswith('/professor/students') %}aria-current="page"{% endif %}>Students</a>
+        <a href="{{ url_for('grade_new') }}" class="{{ 'is-active' if path == '/professor/grades/new' else '' }}" {% if path == '/professor/grades/new' %}aria-current="page"{% endif %}>New grade</a>
+      {% else %}
+        <a href="{{ url_for('my_grades') }}" class="{{ 'is-active' if path.startswith('/student/') else '' }}" {% if path.startswith('/student/') %}aria-current="page"{% endif %}>My grades</a>
+      {% endif %}
+    </nav>
+    <div class="userbox">
+      {% set full_name = session.get('nom_complet') or '' %}
+      {% set bits = full_name.split() %}
+      {% if bits|length >= 2 %}
+        {% set initials = (bits[0][0] ~ bits[-1][0])|upper %}
+      {% elif bits|length == 1 and bits[0] %}
+        {% set initials = bits[0][0]|upper %}
+      {% else %}
+        {% set initials = '?' %}
+      {% endif %}
+      <div class="who">
+        <span class="avatar" title="{{ full_name }}" aria-hidden="true">{{ initials }}</span>
+        <span class="who-meta">
+          <span class="who-name">{{ full_name }}</span>
+          <span class="badge">{{ 'Professor' if session.get('role') == 'professeur' else 'Student' }}</span>
+        </span>
+      </div>
+      <form method="post" action="{{ url_for('logout') }}" class="inline">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <button type="submit" class="link-button" id="logout">Log out</button>
+      </form>
+    </div>
+    {% endif %}
+  </header>
+  {% endblock %}
+
+  {% block main %}
+  <main class="container">
+    {% include "_flashes.html" %}
+    {% block content %}{% endblock %}
+  </main>
+  {% endblock %}
+
+  <footer class="footer">BTS Cloud Computing · Grade Management System (Flask · PostgreSQL · Docker)</footer>
+</body>
+</html>

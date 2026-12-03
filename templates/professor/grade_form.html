@@ -1,0 +1,44 @@
+{% extends "base.html" %}
+{% block title %}{{ 'New grade' if mode == 'new' else 'Edit grade' }}{% endblock %}
+{% block content %}
+<section class="card narrow">
+  {% if mode == 'new' %}
+    <h1>New grade</h1>
+    <p class="lede">Enter a grade between 0 and 20 for a student in one of your evaluations.</p>
+  {% else %}
+    <h1>Edit grade</h1>
+    <dl class="details">
+      <dt>Student</dt><dd>{{ student.nom_complet }} ({{ student.numero_etudiant }})</dd>
+      <dt>Course</dt><dd>{{ evaluation.nom_cours }}</dd>
+      <dt>Evaluation</dt><dd>{{ evaluation.titre }} · {{ evaluation.date.strftime('%d.%m.%Y') }}</dd>
+    </dl>
+  {% endif %}
+  <form method="post" novalidate>
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    {% if mode == 'new' %}
+      <label for="id_evaluation">Evaluation</label>
+      <select id="id_evaluation" name="id_evaluation" required>
+        <option value="">— choose an evaluation —</option>
+        {% for ev in evaluations %}
+          <option value="{{ ev.id_evaluation }}" {{ 'selected' if form.id_evaluation == ev.id_evaluation }}>{{ ev.nom_cours }} — {{ ev.titre }} ({{ ev.date.strftime('%d.%m.%Y') }})</option>
+        {% endfor %}
+      </select>
+      <label for="id_etudiant">Student</label>
+      <select id="id_etudiant" name="id_etudiant" required>
+        <option value="">— choose a student —</option>
+        {% for s in students %}
+          <option value="{{ s.id_utilisateur }}" {{ 'selected' if form.id_etudiant == s.id_utilisateur }}>{{ s.nom }} {{ s.prenom }} ({{ s.numero_etudiant }})</option>
+        {% endfor %}
+      </select>
+    {% endif %}
+    <label for="valeur_note">Grade (0 – 20)</label>
+    <input type="text" inputmode="decimal" id="valeur_note" name="valeur_note" value="{{ form.valeur_note }}" placeholder="e.g. 14.5" required>
+    <label for="commentaire">Comment (optional)</label>
+    <textarea id="commentaire" name="commentaire" rows="3" maxlength="1000">{{ form.commentaire }}</textarea>
+    <div class="actions">
+      <button type="submit" class="button primary">{{ 'Save grade' if mode == 'new' else 'Update grade' }}</button>
+      <a class="button" href="{{ url_for('dashboard') }}">Cancel</a>
+    </div>
+  </form>
+</section>
+{% endblock %}

@@ -1,5 +1,5 @@
-"""Authentication and access control (US01, US03, US06, US07, US12)."""
-from tests.conftest import evaluation_id, login, user_id
+"""Login, logout and access control (US01, US03, US06, US07, US12)."""
+from conftest import evaluation_id, login, user_id
 
 
 def test_unauthenticated_is_redirected_to_login(client):
@@ -73,7 +73,8 @@ def test_professor_gets_403_on_student_pages(as_prof):
     assert as_prof.get("/student/grades").status_code == 403
 
 
-def test_open_redirect_is_blocked(client):
+def test_login_ignores_redirect_to_other_site(client):
+    # There is no "?next=" feature, so nobody can be sent to another website
     r = client.post("/login?next=https://evil.example", data={
         "email": "alex.student@school.lu", "password": "Student123!"})
     assert r.headers["Location"].endswith("/student/grades")
@@ -86,20 +87,7 @@ def test_security_headers_and_cookie_flags(client):
     assert r.headers["X-Frame-Options"] == "DENY"
 
 
-def test_csrf_is_enforced_when_enabled():
-    from app import create_app, db
-    from app.seed import seed_demo_data
-
-    class CsrfConfig:
-        TESTING = True
-        SECRET_KEY = "x"
-        SQLALCHEMY_DATABASE_URI = "sqlite:///:memory:"
-        WTF_CSRF_ENABLED = True
-
-    app = create_app(CsrfConfig)
-    with app.app_context():
-        db.create_all()
-        seed_demo_data()
-        r = app.test_client().post("/login", data={
-            "email": "alex.student@school.lu", "password": "Student123!"})
-        assert r.status_code == 400
+def test_csrf_is_enforced_when_enabled(app, client):
+    app.config["WTF_CSRF_ENABLED"] = True
+    r = client.post("/login", data={"email": "alex.student@school.lu", "password": "Student123!"})
+    assert r.status_code == 400

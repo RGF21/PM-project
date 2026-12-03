@@ -1,0 +1,43 @@
+{% extends "base.html" %}
+{% block title %}Log in{% endblock %}
+{% block body_class %}login-page{% endblock %}
+{% block header %}{% endblock %}
+{% block main %}
+<div class="login-shell">
+  <aside class="login-panel">
+    <div class="login-shapes" aria-hidden="true">
+      <span class="shape shape-a"></span>
+      <span class="shape shape-b"></span>
+      <span class="shape shape-c"></span>
+      <span class="shape shape-d"></span>
+    </div>
+    <div class="login-panel-inner">
+      <span class="logo logo-lg" aria-hidden="true">
+        <svg viewBox="0 0 24 24" width="36" height="36" fill="none">
+          <path d="M3 10.2 12 6l9 4.2-9 4.2L3 10.2Z" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/>
+          <path d="M7 12.2v4.1c0 .2 2.2 2.5 5 2.5s5-2.3 5-2.5v-4.1" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/>
+          <path d="M21 10.5v5.2" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/>
+        </svg>
+      </span>
+      <h1>Grade Management System</h1>
+      <p>Students log in to see their own grades. Professors log in to create and update grades for their courses.</p>
+      <p class="login-kicker">BTS Cloud Computing</p>
+    </div>
+  </aside>
+  <div class="login-main">
+    {% include "_flashes.html" %}
+    <section class="card login-card">
+      <h1>Log in</h1>
+      <p class="muted">Students and professors use the same login page.</p>
+      <form method="post" novalidate>
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <label for="email">Email</label>
+        <input type="email" id="email" name="email" value="{{ email }}" autocomplete="username" required autofocus>
+        <label for="password">Password</label>
+        <input type="password" id="password" name="password" autocomplete="current-password" required>
+        <button type="submit" class="button primary full">Log in</button>
+      </form>
+    </section>
+  </div>
+</div>
+{% endblock %}

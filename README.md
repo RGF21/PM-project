@@ -1,260 +1,227 @@
-# Grade Management System
+> **Install on Ubuntu, commands only: [INSTALL.txt](INSTALL.txt)**
 
-Web application for a school: students sign in and see only their own grades, and professors create and update grades (0–20) for evaluations of their own courses. It is a BTS Cloud Computing project (Luxembourg), built with Python, Flask, PostgreSQL 16, and Docker Compose. On first start the app waits for the database, applies the Alembic migration, and loads demo accounts, courses, and grades.
+# Grade Management System (Python + Docker)
 
-## Features
+A small web application for a school: **students** log in and see **only their own grades**,
+**professors** log in and **create / update grades** for the evaluations of **their own courses**.
 
-### Student
+BTS Cloud Computing project – Flask · PostgreSQL · Docker Compose.
 
-- Sign in with a school email and password. An unknown email and a wrong password produce the same message, and the password field is hidden.
-- See only their own grades, grouped by course, with a simple average per course.
-- Open a grade to see the course, evaluation (title, date, type), the mark, and the teacher's comment.
-- See a clear empty-state message when they have no grades yet.
-- Sign out. Logout is a POST that clears the session.
+---
 
-### Professor
+## 1. Quick start (one command)
 
-- Sign in and open a dashboard that lists only their own courses and evaluations.
-- Search the students enrolled in those courses by last name, first name, student number, email, or class. An empty search result has its own message.
-- Create a grade from 0 to 20 (at most two decimal places) with an optional comment, for a student enrolled in that course.
-- Update an existing grade. A second grade for the same student and evaluation is refused; the existing row is edited instead.
-- Stay inside their own courses: another professor's evaluation returns 403, and a student who is not enrolled cannot receive a grade.
-- Students who open a professor page receive 403, and professors who open a student page receive 403.
-
-## Tech stack
-
-| Area | Choice |
-|---|---|
-| Language | Python 3.12 |
-| Web framework | Flask 3 (Jinja2 templates, plain CSS, no CDN) |
-| Application server | Gunicorn (3 workers) |
-| Database | PostgreSQL 16 (official image) |
-| Driver / ORM | psycopg 3, SQLAlchemy 2, Flask-SQLAlchemy |
-| Migrations | Alembic via Flask-Migrate (`migrations/`) |
-| Password hashing | argon2-cffi (Argon2id, random salt per password) |
-| CSRF | Flask-WTF `CSRFProtect` |
-| Containers | Docker Compose: services `app` and `db`, named volume `pgdata` |
-| Tests | pytest (25 tests, in-memory SQLite by default) |
-
-## Architecture
-
-```
- Browser ── HTTP :8000 ──►  app container (python:3.12-slim, non-root user)
-                            entrypoint.sh:
-                              wait for PostgreSQL → flask db upgrade → flask seed → gunicorn
-                            Flask blueprints: auth, student, professor
-                                  │  SQLAlchemy + psycopg
-                                  ▼
-                            db container (postgres:16)
-                            healthcheck: pg_isready
-                            named volume: pgdata  →  /var/lib/postgresql/data
-```
-
-`docker-compose.yml` starts two services. `db` uses the `postgres:16` image and stores its files in the named volume `pgdata`, so data survives `docker compose down` and is removed only by `docker compose down -v`. A healthcheck runs `pg_isready`. The `app` service is built from the `Dockerfile`, depends on `db` with `condition: service_healthy`, and is the only service that publishes a host port (`8000` by default, overridable with `APP_PORT`). The app image also defines a healthcheck against `http://127.0.0.1:8000/health`. PostgreSQL is reachable on the Compose network as host `db`, port `5432`; that port is not mapped to the host.
-
-## Prerequisites
-
-- [Docker Desktop](https://www.docker.com/products/docker-desktop/) (Windows or macOS), or Docker Engine plus the Compose plugin (Linux). `docker compose version` should print a version.
-- [Git](https://git-scm.com/).
-
-Python on the host is needed only if you run the test suite outside Docker.
-
-## Quick start
-
-```bash
-git clone https://github.com/RGF21/PM-project.git
-cd PM-project
-```
-
-Copy the example environment file, then edit it.
-
-macOS and Linux:
-
-```bash
-cp .env.example .env
-```
-
-Windows Command Prompt:
-
-```cmd
-copy .env.example .env
-```
-
-Windows PowerShell:
-
-```powershell
-Copy-Item .env.example .env
-```
-
-In `.env`, replace at least these two values:
-
-- `POSTGRES_PASSWORD` — password for the `app` PostgreSQL user. The example file ships with the placeholder `change-this-db-password`.
-- `SECRET_KEY` — signs the session cookie and CSRF tokens. Generate one with:
-
-  ```bash
-  python -c "import secrets; print(secrets.token_hex(32))"
-  ```
-
-Leave `SEED_DEMO_DATA=true` for the classroom demo. Set `SESSION_COOKIE_SECURE=true` only when the site is served over HTTPS. `APP_PORT` is the port opened on your machine (default `8000`).
-
-If you skip creating `.env`, Compose still starts: `docker-compose.yml` falls back to database name `grades`, user `app`, and password `changeme`, and `entrypoint.sh` generates a one-off `SECRET_KEY` for that container run. Use that path only for a local demo, and prefer a real `.env` when you keep the project on a shared computer.
-
-Start the stack:
+Requirements: **Docker Desktop** (or Docker Engine + the Compose plugin). Nothing else.
 
 ```bash
 docker compose up --build
 ```
 
-The first start builds the image, waits until PostgreSQL is healthy, creates the tables, and inserts the demo data. Later starts can omit `--build` unless you changed the code or the dependencies.
+Open **http://localhost:8000** and log in with one of the demo accounts below.
 
-Open [http://localhost:8000](http://localhost:8000) and sign in with one of the accounts below.
+The first start builds the image, starts PostgreSQL, waits until it is healthy, creates the
+tables (from `schema.sql`) and inserts the demo data. Later starts just use `docker compose up`.
 
-### Stop and reset
-
-Stop the containers and keep the database volume:
-
-```bash
-docker compose down
-```
-
-Stop the containers and delete `pgdata` (the next `docker compose up` creates an empty database and seeds it again):
+Optional – use your own passwords/secret (recommended outside a demo):
 
 ```bash
-docker compose down -v
+cp .env.example .env      # then edit the values
+docker compose up --build
 ```
 
-Logs while the stack is running:
+Without a `.env` file the project still works: safe defaults are built into `docker-compose.yml`
+and a random `SECRET_KEY` is generated at start-up.
+
+| Action | Command |
+|---|---|
+| Start (foreground) | `docker compose up` |
+| Start in background | `docker compose up -d` |
+| See the logs | `docker compose logs -f app` |
+| Stop | `docker compose down` |
+| **Reset all data** (delete the database volume, demo data is re-created on next start) | `docker compose down -v` |
+
+## Update from an older version (keep your data)
+
+If an older version is already installed in `~/PM-project-main`:
 
 ```bash
-docker compose logs -f app
+cd ~/PM-project-main
+docker compose down                 # stop, the data is kept (never use down -v here)
+cd ~
+mv PM-project-main PM-project-main-old
+wget -O main.zip https://github.com/RGF21/PM-project/archive/refs/heads/main.zip
+unzip main.zip
+cp PM-project-main-old/.env PM-project-main/.env   # skip if you never created a .env
+cd ~/PM-project-main
+docker compose up --build -d
+curl http://localhost:8000/health
 ```
 
-## Demo accounts
+The new folder has the same name, so Docker uses the same database and all grades are kept.
+The tables did not change between the versions.
 
-These accounts are inserted by `app/seed.py` when `SEED_DEMO_DATA` is true. Seeding is skipped if `prof.martin@school.lu` already exists.
 
-| Role | Name | Email | Password | What you will see |
-|---|---|---|---|---|
-| Professor | Claire Martin | `prof.martin@school.lu` | `Prof123!` | Python Programming (coefficient 3) and Databases (coefficient 2) |
-| Professor | Marc Dupont | `prof.dupont@school.lu` | `Prof123!` | Mathematics (coefficient 2) |
-| Student | Alex Weber | `alex.student@school.lu` | `Student123!` | Enrolled in all three courses, with grades |
-| Student | Emma Schmit | `emma.student@school.lu` | `Student123!` | Enrolled in all three courses, with grades |
-| Student | Lucas Muller | `lucas.student@school.lu` | `Student123!` | Enrolled in Python Programming and Mathematics, with grades |
-| Student | Sofia Rossi | `sofia.student@school.lu` | `Student123!` | Enrolled in Python Programming and Databases, and **no grades yet** |
+## 2. Demo accounts
 
-Class for every student: `BTS-CC1`. Student numbers: Alex `E2025001`, Emma `E2025002`, Lucas `E2025003`, Sofia `E2025004`.
+| Role | Email | Password | Notes |
+|---|---|---|---|
+| Professor | `prof.martin@school.lu` | `Prof123!` | Teaches *Python Programming* and *Databases* |
+| Professor | `prof.dupont@school.lu` | `Prof123!` | Teaches *Mathematics* |
+| Student | `alex.student@school.lu` | `Student123!` | Grades in all 3 courses |
+| Student | `emma.student@school.lu` | `Student123!` | Grades in all 3 courses |
+| Student | `lucas.student@school.lu` | `Student123!` | Python + Mathematics |
+| Student | `sofia.student@school.lu` | `Student123!` | Enrolled but **no grades yet** (empty state) |
 
-The seed also creates five evaluations (two in Python Programming, two in Databases, one in Mathematics) and ten grades. Sofia is the empty-state example.
+Demo data: 2 professors, 4 students, 3 courses, 5 evaluations, 10 enrolments, 10 grades.
+Seeding is idempotent (it is skipped if the data already exists). Set `SEED_DEMO_DATA=false` to disable it.
 
-## Running the tests
+## 3. Technology stack
 
-The suite is 25 pytest tests in `tests/`. They use an in-memory SQLite database (`config.TestingConfig`) and do not need PostgreSQL or Docker. To point them at PostgreSQL instead, set `TEST_DATABASE_URL` (for example `postgresql+psycopg://app:password@localhost:5432/grades_test`).
+| Area | Choice |
+|---|---|
+| Language / framework | Python 3.12, **Flask 3** with Jinja2 templates |
+| Application server | **Gunicorn** (3 workers) |
+| Database | **PostgreSQL 16** (official image) |
+| Database access | **psycopg 3** with plain SQL (no ORM) in `database.py` |
+| Tables | `schema.sql` (plain SQL, run at start-up by `create_tables()`) |
+| Password hashing | **argon2-cffi** (Argon2id, random salt per password) |
+| CSRF protection | Flask-WTF `CSRFProtect` |
+| Containers | **Docker Compose** – services `app` and `db`, named volume `pgdata` |
+| Tests | pytest (on a PostgreSQL database) |
 
-Create a virtual environment, install the dev requirements, and run pytest.
-
-macOS and Linux:
-
-```bash
-python3 -m venv .venv
-source .venv/bin/activate
-pip install -r requirements-dev.txt
-pytest
-```
-
-Windows Command Prompt:
-
-```cmd
-py -3 -m venv .venv
-.venv\Scripts\activate.bat
-pip install -r requirements-dev.txt
-pytest
-```
-
-Windows PowerShell:
-
-```powershell
-py -3 -m venv .venv
-.venv\Scripts\Activate.ps1
-pip install -r requirements-dev.txt
-pytest
-```
-
-`pytest.ini` sets `testpaths = tests` and quiet output. A successful run ends with `25 passed`.
-
-The `app` image does not include this suite. The `Dockerfile` installs `requirements.txt` only, and `.dockerignore` excludes `tests/`, so `pytest` is not available inside the running container. Run the commands above on the host.
-
-## Project structure
+## 4. Architecture
 
 ```
-PM-project/
-├── app/
-│   ├── __init__.py          # app factory, security headers, /health, error pages
-│   ├── models.py            # SQLAlchemy models (French table names)
-│   ├── auth.py              # login / logout
-│   ├── student.py           # student pages
-│   ├── professor.py         # professor pages
-│   ├── security.py          # Argon2id hashing, login_required, role_required
-│   ├── validation.py        # grade and comment validation
-│   ├── seed.py              # demo data and the `flask seed` command
-│   ├── static/style.css
-│   └── templates/           # auth, student, professor, errors
-├── migrations/              # Alembic environment and the initial schema revision
-├── tests/                   # pytest suite (conftest, access, professor, security)
-├── config.py                # configuration from environment variables
-├── wsgi.py                  # Gunicorn and Flask CLI entry point
-├── entrypoint.sh            # wait for the database, migrate, seed, then exec
-├── Dockerfile               # python:3.12-slim, non-root user, Gunicorn
-├── docker-compose.yml       # app + db, volume pgdata, database healthcheck
-├── requirements.txt         # pinned runtime dependencies
-├── requirements-dev.txt     # runtime dependencies plus pytest
+ Browser ──HTTP :8000──►  app container (python:3.12-slim, non-root)
+                          entrypoint.sh: wait for DB → create tables → seed → gunicorn
+                          Flask app  (app.py + database.py + auth.py ...)
+                                │  plain SQL + psycopg 3
+                                ▼
+                          db container (postgres:16)  ── volume pgdata
+                          healthcheck: pg_isready  (app starts only when db is healthy)
+```
+
+The database port is **not** published on the host: only the `app` container can reach it.
+
+## 5. Data model (matches the ER diagram / MLD)
+
+| Table | Columns |
+|---|---|
+| `utilisateur` | **id_utilisateur** PK, nom, prenom, email UNIQUE, mot_de_passe_hash, role ENUM(`etudiant`,`professeur`) |
+| `etudiant` | **#id_utilisateur** PK/FK, numero_etudiant UNIQUE, classe |
+| `professeur` | **#id_utilisateur** PK/FK, specialite |
+| `cours` | **id_cours** PK, nom_cours, coefficient DECIMAL(4,2), #id_professeur FK |
+| `evaluation` | **id_evaluation** PK, titre, date, type, #id_cours FK |
+| `note` | **#id_etudiant + #id_evaluation** PK, valeur_note DECIMAL(4,2) CHECK 0–20, commentaire, date_saisie |
+| `inscription` | **#id_etudiant + #id_cours** PK |
+
+## 6. User stories → features
+
+| US | Story | Where it is implemented |
+|---|---|---|
+| US01 | Student login (clear error on wrong credentials, password hidden, logout link) | `app.py` `login()`, `templates/auth/login.html`, logout button in `base.html` |
+| US02 | Student sees own grades grouped by course | `app.py` `my_grades()`, `templates/student/grades.html` |
+| US03 | Logout ends the session | `app.py` `logout()` + `auth.py` `log_user_out()` (`session.clear()`, POST + CSRF) |
+| US04 | Message when there are no grades yet | `templates/student/grades.html` (try `sofia.student@school.lu`) |
+| US05 | Grade details (course, evaluation, value, comment) | `app.py` `grade_detail()` |
+| US06 | Server-side access control | `auth.py` `check_access()` at the start of every protected page; queries always filtered by the logged-in student id; other students' grades → 404; not logged in → redirect to `/login` |
+| US07 | Professor login; students blocked from professor pages | same login page; every `/professor/*` route starts with `check_access(user, ROLE_PROFESSOR)` → **403** for students |
+| US08 | Professor views / searches students (clear message if none found) | `app.py` `students()` + `database.py` `get_students_of_professor()` (search by name, number, email, class) |
+| US09 | Professor creates a grade (validated, success message) | `app.py` `grade_new()`, `validation.py` |
+| US10 | Professor updates a grade (invalid values rejected) | `app.py` `grade_edit()` |
+| US11 | Success / error message after saving | flash messages in `base.html` |
+| US12 | Professor logout | same `logout()` route |
+
+Extra business rules: a professor can only see and grade evaluations of **his own courses**
+(other courses → 403), only for students **enrolled** in that course, and a grade can only be
+created once per student/evaluation (then it is edited).
+
+## 7. Project structure
+
+```
+grade-management-system/
+├── app.py                 # the Flask app: all the pages (routes), error pages, security headers
+├── database.py            # all the SQL: connection + one small function per query
+├── auth.py                # password hashing (Argon2id), login state, access checks
+├── validation.py          # checks the grade / comment typed in the forms
+├── seed.py                # demo data (accounts, courses, grades)
+├── schema.sql             # CREATE TABLE of the 7 tables (the ER diagram / MLD)
+├── templates/             # Jinja2 HTML templates (base layout, auth, student, professor, errors)
+├── static/style.css       # plain CSS, no CDN
+├── tests/                 # pytest tests (conftest.py + 3 test files)
+├── entrypoint.sh          # wait for DB → create tables → seed → start Gunicorn
+├── Dockerfile             # python:3.12-slim, non-root user, Gunicorn
+├── docker-compose.yml     # services app + db, volume pgdata, healthcheck
+├── docker-compose.test.yml# runs the tests in Docker with a throw-away PostgreSQL
+├── requirements.txt       # pinned runtime dependencies
+├── requirements-dev.txt   # + pytest
 ├── pytest.ini
-├── .env.example             # copy to .env (never commit .env)
-├── .dockerignore
-├── .gitattributes           # shell scripts stay LF, including on Windows
-├── .gitignore
+├── .env.example           # template for .env
+├── .dockerignore / .gitignore
 └── README.md
 ```
 
-## Data model
+## 8. Security notes
 
-Table and column names follow the French ER diagram. A leading `#` marks a foreign key. Composite primary keys are written with `+`.
+- **Passwords** are hashed with **Argon2id** (argon2-cffi, OWASP's first recommendation); only the
+  hash is stored in `utilisateur.mot_de_passe_hash`.
+- **Same error message** for an unknown email and a wrong password.
+- **Access control is done on the server** for every request (`check_access()` + queries filtered by the
+  logged-in user). Hiding links in the page is never relied on.
+- **CSRF protection** on every form (Flask-WTF); logout is a POST with a CSRF token.
+- **Session cookie**: signed with `SECRET_KEY` (from the environment), `HttpOnly`, `SameSite=Lax`,
+  1-hour lifetime, new session on login (no session fixation). Set `SESSION_COOKIE_SECURE=true`
+  when the site is served over HTTPS.
+- **Security headers**: Content-Security-Policy (`'self'` only), `X-Frame-Options: DENY`,
+  `X-Content-Type-Options: nosniff`, `Cache-Control: no-store` (no grades left in a shared PC's cache).
+- **Validation**: grades must be numbers between 0 and 20 with at most 2 decimals (checked in
+  Python **and** by a CHECK constraint in PostgreSQL); comments max 1000 characters.
+- **SQL injection**: every query uses `%s` placeholders (psycopg sends the values separately from the SQL text).
+- **Containers**: the app runs as a non-root user; PostgreSQL is not exposed on the host;
+  credentials come from `.env` (never committed – see `.gitignore`).
+- The demo passwords are for the presentation only. Change them / disable `SEED_DEMO_DATA` for real use.
 
-| Table | Keys and columns |
-|---|---|
-| `utilisateur` | **id_utilisateur** PK, nom, prenom, email UNIQUE, mot_de_passe_hash, role (`etudiant` or `professeur`) |
-| `etudiant` | **#id_utilisateur** PK/FK → `utilisateur`, numero_etudiant UNIQUE, classe |
-| `professeur` | **#id_utilisateur** PK/FK → `utilisateur`, specialite |
-| `cours` | **id_cours** PK, nom_cours, coefficient `NUMERIC(4,2)` (must be > 0), **#id_professeur** FK → `professeur` |
-| `evaluation` | **id_evaluation** PK, titre, date, type, **#id_cours** FK → `cours` |
-| `note` | **#id_etudiant + #id_evaluation** PK, valeur_note `NUMERIC(4,2)` CHECK 0–20, commentaire, date_saisie |
-| `inscription` | **#id_etudiant + #id_cours** PK (enrolment of a student in a course) |
+## 9. Running the tests
 
-`etudiant` and `professeur` share the user's primary key (one-to-one). Deleting a user cascades to the matching student or professor row. Deleting a professor is refused while one of their courses still exists (`ON DELETE RESTRICT` on `cours.id_professeur`).
+The tests need a PostgreSQL database (the tables of that database are deleted and re-created
+for every test, so never use your real one).
 
-## Security
+**Easiest – everything in Docker (one command, nothing to install, nothing is kept):**
 
-- Passwords are hashed with **Argon2id** (`argon2-cffi`). Only `mot_de_passe_hash` is stored. Login compares a dummy hash when the email is unknown so the response time stays similar, and an outdated hash is replaced on the next successful login.
-- **CSRF** protection (Flask-WTF) covers every form, including logout. A missing or invalid token returns 400.
-- **Role checks** run on the server. `login_required` sends anonymous users to `/login`. `role_required` returns 403 when the signed-in role does not match the page. Student queries filter on the session user id, and professor queries filter on that professor's courses.
-- The session cookie is signed, `HttpOnly`, `SameSite=Lax`, and lasts one hour. Login starts a new session. Responses send `Content-Security-Policy`, `X-Frame-Options: DENY`, `X-Content-Type-Options: nosniff`, and `Cache-Control: no-store`.
-- Grades are checked in Python and again by the PostgreSQL `CHECK` constraint `ck_note_valeur_0_20`. Queries go through SQLAlchemy parameters.
-- The app container runs as a non-root user. Database credentials come from the environment.
-- The Compose fallback database password **`changeme`** (user `app`, database `grades`) is for a local demo only, and only when `POSTGRES_PASSWORD` is unset. Copy `.env.example` to `.env`, set your own `POSTGRES_PASSWORD` and `SECRET_KEY`, and do not commit `.env`. The demo account passwords in the table above are for the classroom presentation.
+```bash
+docker compose -f docker-compose.test.yml up --build --abort-on-container-exit --exit-code-from tests
+docker compose -f docker-compose.test.yml down -v
+```
 
-## Troubleshooting
+**Or with Python on your machine** (needs a test database, e.g. a throw-away container):
 
-**Port 8000 is already in use.** Another program is bound to the app port. Either stop that program, or set `APP_PORT=8001` in `.env`, run `docker compose up --build` again, and open [http://localhost:8001](http://localhost:8001).
+```bash
+docker run -d --name testdb -e POSTGRES_USER=test -e POSTGRES_PASSWORD=test -e POSTGRES_DB=grades_test -p 5433:5432 postgres:16
+python -m venv .venv && source .venv/bin/activate      # Windows: .venv\Scripts\activate
+pip install -r requirements-dev.txt
+TEST_DATABASE_URL=postgresql://test:test@localhost:5433/grades_test python -m pytest
+docker rm -f testdb
+```
 
-**Port 5432 is already in use.** This Compose file does not publish PostgreSQL on the host, so a local PostgreSQL listening on 5432 does not block `docker compose up`. You only hit this error if you add a `ports` entry on the `db` service (or you run a second Postgres that binds 5432). Stop the other server, or map a free host port such as `"5433:5432"`.
+They cover password hashing, grade validation, login errors, logout, the empty state,
+students seeing only their own grades, 403 on professor pages for students, professors
+not being able to grade other professors' courses, CSRF, cookie flags and create/update of grades.
 
-**Docker is not running.** Start Docker Desktop and wait until it reports that the engine is running. On Linux, start the service (`sudo systemctl start docker`) and check `docker info`. Then run `docker compose up --build` again.
+## 10. Running without Docker (development)
 
-**`entrypoint.sh`: bad interpreter or “no such file or directory”.** The script was saved with Windows CRLF line endings, so the shebang is `#!/bin/sh\r` and the container cannot execute it. This repository sets `*.sh text eol=lf` in `.gitattributes`, so a fresh clone checks the file out with LF endings. If an editor converted it, convert it back to LF (`dos2unix entrypoint.sh`, or save the file as LF in the editor) and rebuild with `docker compose up --build`.
+```bash
+pip install -r requirements-dev.txt
+export DATABASE_URL=postgresql://user:password@localhost:5432/grades   # a PostgreSQL you started yourself
+python -c "from database import create_tables; create_tables()"
+python seed.py
+flask --app app run --port 8000
+```
 
-**The database never becomes ready.** `entrypoint.sh` retries the connection for about a minute, then exits. Check `docker compose ps` (the `db` service should become `healthy`) and `docker compose logs db`. A first start is slower because the images are still downloading. If the volume is left over from a failed init, reset it with `docker compose down -v` and start again. The `app` service waits for the `db` healthcheck before it starts, and the entrypoint waits again before `flask db upgrade`.
+Note: if you put a password in `.env`, avoid the characters `@ : / ?` in it (it is used inside the database address).
 
-## School project
+## Repository contents
 
-BTS Cloud Computing — Luxembourg.
-
-Team members: _add your names here_.
+- `INSTALL.txt`: install on Ubuntu, commands only, plus how to update from an older version.
+- `RUN_ON_UBUNTU.md` / `RUN_ON_UBUNTU.txt`: longer step-by-step guide for an Ubuntu server.
+- `documents/`: planning, research, architecture (updated for the simplified code), ER diagram, function list, study guide, demo script, reflection.
+- `screenshots/`: screenshots of the website.
