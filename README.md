@@ -187,38 +187,14 @@ grade-management-system/
 The tests need a PostgreSQL database (the tables of that database are deleted and re-created
 for every test, so never use your real one).
 
-**Easiest – everything in Docker (one command, nothing to install, nothing is kept):**
-
 ```bash
 docker compose -f docker-compose.test.yml up --build --abort-on-container-exit --exit-code-from tests
 docker compose -f docker-compose.test.yml down -v
 ```
 
-**Or with Python on your machine** (needs a test database, e.g. a throw-away container):
-
-```bash
-docker run -d --name testdb -e POSTGRES_USER=test -e POSTGRES_PASSWORD=test -e POSTGRES_DB=grades_test -p 5433:5432 postgres:16
-python -m venv .venv && source .venv/bin/activate
-pip install -r requirements-dev.txt
-TEST_DATABASE_URL=postgresql://test:test@localhost:5433/grades_test python -m pytest
-docker rm -f testdb
-```
-
 They cover password hashing, grade validation, login errors, logout, the empty state,
 students seeing only their own grades, 403 on professor pages for students, professors
 not being able to grade other professors' courses, CSRF, cookie flags and create/update of grades.
-
-## 10. Running without Docker (development)
-
-```bash
-pip install -r requirements-dev.txt
-export DATABASE_URL=postgresql://user:password@localhost:5432/grades   # a PostgreSQL you started yourself
-python -c "from database import create_tables; create_tables()"
-python seed.py
-flask --app app run --port 8000
-```
-
-Note: if you put a password in `.env`, avoid the characters `@ : / ?` in it (it is used inside the database address).
 
 ## Repository contents
 
