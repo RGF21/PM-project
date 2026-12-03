@@ -3,14 +3,16 @@
 Works on Ubuntu 22.04 LTS, 24.04 LTS and newer (64-bit). You need a user with `sudo`.
 `SERVER_IP` below = the IP address of your server.
 
-## 0. Send the zip to the server (run this on YOUR computer)
+## 0. Download the project on the Linux VM (from GitHub)
 
 ```bash
-scp Grade_Management_System_Project.zip YOUR_USER@SERVER_IP:~/
-ssh YOUR_USER@SERVER_IP
+cd ~
+wget -O main.zip https://github.com/RGF21/PM-project/archive/refs/heads/main.zip
+unzip main.zip
+cd PM-project-main
 ```
 
-(Or upload it with WinSCP / FileZilla.) All the next commands are run **on the server**.
+All commands in this guide are run **on the Linux VM**.
 
 ## 1. Install Docker Engine + Docker Compose (official Docker repository)
 
@@ -54,17 +56,15 @@ from every command below:
 sudo usermod -aG docker $USER
 ```
 
-## 2. Unzip the bundle
+## 2. Check the project files
 
 ```bash
-cd ~
-unzip Grade_Management_System_Project.zip -d gms
-cd gms/grade-management-system
+cd ~/PM-project-main
 ls
 ```
 
-The zip contains: `grade-management-system/` (the code), `documents/` (Word files, diagrams),
-`screenshots/`, and this guide.
+The folder contains the code (`app.py`, `database.py`, ...), the Docker files, `documents/`
+(Word files, diagrams), `screenshots/`, and this guide.
 
 ## 3. Create the settings file `.env`
 
@@ -130,7 +130,7 @@ precaution. On a cloud server (OVH, Hetzner, Azure, AWS...) also open **TCP port
 provider's firewall / security group. To use another port, set `APP_PORT=8080` in `.env` and run
 `sudo docker compose up -d` again.
 
-## 6. Everyday commands (run inside `gms/grade-management-system`)
+## 6. Everyday commands (run inside `~/PM-project-main`)
 
 ```bash
 sudo docker compose ps                 # state of the services
@@ -158,8 +158,8 @@ sudo docker compose -f docker-compose.test.yml down -v
 
 ## Update from an older version (keep your data)
 
-Use this if an older version is already installed in `~/PM-project-main` (from GitHub) or in
-`~/gms/grade-management-system` (from the bundle). The database and your `.env` settings are kept.
+Use this if an older version is already installed in `~/PM-project-main`. The database and your
+`.env` settings are kept.
 **Never use `down -v` when updating**, because that deletes the database.
 
 ```bash
@@ -189,9 +189,8 @@ curl http://localhost:8000/health
 ```
 
 The new folder has the same name as the old one, so Docker uses the same database and all grades
-are kept. The tables did not change between the versions. If your old folder has another name
-(for example `gms/grade-management-system`), use that name in step 2 and give the new folder the
-same name too.
+are kept. The tables did not change between the versions. If your old folder has another name,
+use that name in step 2 and give the new folder the same name too.
 
 ## 8. Problems?
 
@@ -199,14 +198,14 @@ same name too.
 |---|---|
 | `permission denied ... docker.sock` | Put `sudo` before the command (or do the optional `usermod` step and log in again). |
 | `port is already allocated` on 8000 | Set `APP_PORT=8080` in `.env`, then `sudo docker compose up -d`. |
-| Page does not open from your PC | Check `sudo docker compose ps`, then the ufw / provider firewall (step 5). |
+| Page does not open in the browser | Check `sudo docker compose ps`, then the ufw / provider firewall (step 5). |
 | You changed `POSTGRES_PASSWORD` after the first start and the app cannot connect | The database keeps the old password: `sudo docker compose down -v` then `sudo docker compose up --build -d` (this deletes the data). |
 | Something else | `sudo docker compose logs app` and `sudo docker compose logs db` show the error. |
 
 ## 9. Remove everything (optional)
 
 ```bash
-cd ~/gms/grade-management-system
+cd ~/PM-project-main
 sudo docker compose down -v --rmi local
-cd ~ && rm -rf gms Grade_Management_System_Project.zip
+cd ~ && rm -rf PM-project-main main.zip
 ```

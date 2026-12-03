@@ -11,7 +11,8 @@ BTS Cloud Computing project – Flask · PostgreSQL · Docker Compose.
 
 ## 1. Quick start (one command)
 
-Requirements: **Docker Desktop** (or Docker Engine + the Compose plugin). Nothing else.
+Requirements: a Linux VM (Ubuntu) with **Docker Engine** and the **Docker Compose plugin**. Nothing else.
+To install them on Ubuntu: `sudo apt update && sudo apt install -y docker.io docker-compose-v2 unzip`
 
 ```bash
 docker compose up --build
@@ -197,7 +198,7 @@ docker compose -f docker-compose.test.yml down -v
 
 ```bash
 docker run -d --name testdb -e POSTGRES_USER=test -e POSTGRES_PASSWORD=test -e POSTGRES_DB=grades_test -p 5433:5432 postgres:16
-python -m venv .venv && source .venv/bin/activate      # Windows: .venv\Scripts\activate
+python -m venv .venv && source .venv/bin/activate
 pip install -r requirements-dev.txt
 TEST_DATABASE_URL=postgresql://test:test@localhost:5433/grades_test python -m pytest
 docker rm -f testdb
