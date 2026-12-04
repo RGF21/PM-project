@@ -126,6 +126,7 @@ Find the IP of the server (or use the one your provider gave you):
 Open http://SERVER_IP:8000 in your browser and log in:
 
   * Role  |  Email  |  Password
+  * Admin      |  admin@school.lu        |  Admin123!
   * Professor  |  prof.martin@school.lu  |  Prof123!
   * Professor  |  prof.dupont@school.lu  |  Prof123!
   * Student  |  alex.student@school.lu  |  Student123!
