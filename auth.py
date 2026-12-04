@@ -14,6 +14,7 @@ password_hasher = PasswordHasher()
 
 ROLE_STUDENT = "etudiant"
 ROLE_PROFESSOR = "professeur"
+ROLE_ADMIN = "admin"
 
 
 # ---------------------------------------------------------------------------
@@ -76,8 +77,15 @@ def is_professor(user):
     return user["role"] == ROLE_PROFESSOR
 
 
+# True if the user is an admin.
+def is_admin(user):
+    return user["role"] == ROLE_ADMIN
+
+
 # Returns the home page address of this user (depends on the role).
 def home_url(user):
+    if is_admin(user):
+        return url_for("admin_users")
     if is_professor(user):
         return url_for("dashboard")
     return url_for("my_grades")

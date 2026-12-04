@@ -172,7 +172,7 @@ def get_evaluations_of_course(id_cours):
 # All evaluations of all the courses of a professor (for the "New grade" list).
 def get_evaluations_of_professor(id_professeur):
     return run_query(
-        """SELECT e.id_evaluation, e.titre, e.date, c.nom_cours
+        """SELECT e.id_evaluation, e.titre, e.date, c.id_cours, c.nom_cours
            FROM evaluation e
            JOIN cours c ON c.id_cours = e.id_cours
            WHERE c.id_professeur = %s
@@ -218,6 +218,19 @@ def get_students_of_professor(id_professeur, search=""):
         params += ["%" + search + "%"] * 5
     sql += " ORDER BY u.nom, u.prenom"
     return run_query(sql, params)
+
+
+# For the "New grade" list: which course of the professor each student is in.
+# Returns rows (id_etudiant, id_cours), one row per enrolment.
+def get_enrolments_of_professor(id_professeur):
+    return run_query(
+        """SELECT i.id_etudiant, i.id_cours
+           FROM inscription i
+           JOIN cours c ON c.id_cours = i.id_cours
+           WHERE c.id_professeur = %s
+           ORDER BY i.id_etudiant, i.id_cours""",
+        (id_professeur,),
+    )
 
 
 # The students enrolled in one course.
@@ -275,4 +288,107 @@ def update_grade(id_etudiant, id_evaluation, valeur_note, commentaire):
            SET valeur_note = %s, commentaire = %s, date_saisie = now()
            WHERE id_etudiant = %s AND id_evaluation = %s""",
         (valeur_note, commentaire, id_etudiant, id_evaluation),
+    )
+
+
+# ---------------------------------------------------------------------------
+# 6. Admin pages: users, courses, enrolments
+# ---------------------------------------------------------------------------
+
+# All the users (students, professors and admins), sorted by role then name.
+def get_all_users():
+    return run_query(
+        """SELECT id_utilisateur, nom, prenom, prenom || ' ' || nom AS nom_complet,
+                  email, role
+           FROM utilisateur
+           ORDER BY role, nom, prenom"""
+    )
+
+
+# All the students (for the "enrol a student" lists).
+def get_all_students():
+    return run_query(
+        """SELECT u.id_utilisateur, u.nom, u.prenom, e.numero_etudiant
+           FROM utilisateur u
+           JOIN etudiant e ON e.id_utilisateur = u.id_utilisateur
+           ORDER BY u.nom, u.prenom"""
+    )
+
+
+# All the courses with the name of their professor.
+def get_all_courses():
+    return run_query(
+        """SELECT c.id_cours, c.nom_cours, c.coefficient,
+                  u.prenom || ' ' || u.nom AS nom_professeur
+           FROM cours c
+           JOIN utilisateur u ON u.id_utilisateur = c.id_professeur
+           ORDER BY c.nom_cours"""
+    )
+
+
+# One course (or None if it does not exist).
+def get_course(id_cours):
+    return run_one("SELECT id_cours, nom_cours FROM cours WHERE id_cours = %s", (id_cours,))
+
+
+# True if a student already uses this student number.
+def student_number_exists(numero_etudiant):
+    row = run_one("SELECT 1 AS found FROM etudiant WHERE numero_etudiant = %s", (numero_etudiant,))
+    return row is not None
+
+
+# Creates a student account: one row in "utilisateur" + one row in "etudiant".
+# Both rows are saved together (same connection = same transaction).
+def create_student_account(nom, prenom, email, password_hash, numero_etudiant, classe):
+    with get_connection() as conn:
+        row = conn.execute(
+            """INSERT INTO utilisateur (nom, prenom, email, mot_de_passe_hash, role)
+               VALUES (%s, %s, %s, %s, 'etudiant') RETURNING id_utilisateur""",
+            (nom, prenom, email, password_hash),
+        ).fetchone()
+        conn.execute(
+            "INSERT INTO etudiant (id_utilisateur, numero_etudiant, classe) VALUES (%s, %s, %s)",
+            (row["id_utilisateur"], numero_etudiant, classe),
+        )
+        return row["id_utilisateur"]
+
+
+# Creates a professor account: one row in "utilisateur" + one row in "professeur".
+def create_professor_account(nom, prenom, email, password_hash, specialite):
+    with get_connection() as conn:
+        row = conn.execute(
+            """INSERT INTO utilisateur (nom, prenom, email, mot_de_passe_hash, role)
+               VALUES (%s, %s, %s, %s, 'professeur') RETURNING id_utilisateur""",
+            (nom, prenom, email, password_hash),
+        ).fetchone()
+        conn.execute(
+            "INSERT INTO professeur (id_utilisateur, specialite) VALUES (%s, %s)",
+            (row["id_utilisateur"], specialite),
+        )
+        return row["id_utilisateur"]
+
+
+# Creates the admin account (only a row in "utilisateur", role 'admin').
+def create_admin_account(nom, prenom, email, password_hash):
+    run_change(
+        """INSERT INTO utilisateur (nom, prenom, email, mot_de_passe_hash, role)
+           VALUES (%s, %s, %s, %s, 'admin')""",
+        (nom, prenom, email, password_hash),
+    )
+
+
+# Enrols a student in a course (nothing happens if he is already enrolled).
+def add_enrolment(id_etudiant, id_cours):
+    run_change(
+        """INSERT INTO inscription (id_etudiant, id_cours) VALUES (%s, %s)
+           ON CONFLICT DO NOTHING""",
+        (id_etudiant, id_cours),
+    )
+
+
+# Removes the enrolment of a student in a course (his old grades are kept).
+def remove_enrolment(id_etudiant, id_cours):
+    run_change(
+        "DELETE FROM inscription WHERE id_etudiant = %s AND id_cours = %s",
+        (id_etudiant, id_cours),
     )

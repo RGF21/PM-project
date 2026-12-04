@@ -13,17 +13,22 @@ from flask_wtf.csrf import CSRFError, CSRFProtect
 
 from auth import (
     check_access, check_password, get_logged_in_user, home_url,
-    log_user_in, log_user_out, ROLE_PROFESSOR, ROLE_STUDENT,
+    hash_password, log_user_in, log_user_out, ROLE_ADMIN, ROLE_PROFESSOR, ROLE_STUDENT,
 )
 from database import (
-    add_grade, find_user_by_email, get_courses_of_professor,
-    get_courses_shared_with_student, get_evaluation, get_evaluations_of_course,
+    add_enrolment, add_grade, create_professor_account, create_student_account,
+    find_user_by_email, get_all_courses, get_all_students, get_all_users,
+    get_course, get_courses_of_professor,
+    get_courses_shared_with_student, get_enrolments_of_professor, get_evaluation,
+    get_evaluations_of_course,
     get_evaluations_of_professor, get_grade, get_grade_details,
     get_grades_of_evaluation, get_grades_of_student, get_student,
     get_students_of_course, get_students_of_professor, is_enrolled,
-    professor_owns_evaluation, update_grade,
+    professor_owns_evaluation, remove_enrolment, student_number_exists, update_grade,
 )
-from validation import check_comment, check_grade, to_int
+from validation import (
+    check_comment, check_email, check_grade, check_new_password, check_text, to_int,
+)
 
 # ---------------------------------------------------------------------------
 # 1. Create the application and its settings
@@ -129,11 +134,27 @@ def flash_errors(errors):
         flash(error, "error")
 
 
+# Adds to each student the list of course ids he is enrolled in
+# (only the courses of this professor). Used to filter the "Student" list.
+def add_course_ids_to_students(students, enrolments):
+    for student in students:
+        student["course_ids"] = []
+    by_id = make_dictionary(students, "id_utilisateur")
+    for row in enrolments:
+        if row["id_etudiant"] in by_id:
+            by_id[row["id_etudiant"]]["course_ids"].append(row["id_cours"])
+    return students
+
+
 # Shows the "new grade" form page (used for the first display and after an error).
+# Each student knows his courses, so app.js only shows the students
+# enrolled in the course of the chosen evaluation.
 def show_new_grade_form(user, form, status_code=200):
+    students = get_students_of_professor(user["id_utilisateur"])
+    enrolments = get_enrolments_of_professor(user["id_utilisateur"])
     return render_template(
         "professor/grade_form.html", mode="new", form=form,
-        students=get_students_of_professor(user["id_utilisateur"]),
+        students=add_course_ids_to_students(students, enrolments),
         evaluations=get_evaluations_of_professor(user["id_utilisateur"]),
     ), status_code
 
@@ -368,7 +389,168 @@ def grade_edit(id_etudiant, id_evaluation):
 
 
 # ---------------------------------------------------------------------------
-# 6. Security headers and error pages
+# 6. Admin pages (only for the role "admin")
+# ---------------------------------------------------------------------------
+
+# Reads the fields of the "new user" forms (empty text if a field is missing).
+def read_user_form(fields):
+    return {name: request.form.get(name, "") for name in fields}
+
+
+# Checks the fields shared by students and professors (name, email, password).
+# Returns (clean values, list of error messages).
+def check_person_form(form):
+    clean, errors = {}, []
+    clean["nom"], error = check_text(form["nom"], "The last name")
+    errors += [error] if error else []
+    clean["prenom"], error = check_text(form["prenom"], "The first name")
+    errors += [error] if error else []
+    clean["email"], error = check_email(form["email"])
+    errors += [error] if error else []
+    clean["password"], error = check_new_password(form["password"])
+    errors += [error] if error else []
+    if clean["email"] and find_user_by_email(clean["email"]) is not None:
+        errors.append("A user with this email already exists.")
+    return clean, errors
+
+
+# Checks the "new student" form. Returns (clean values, list of error messages).
+def check_student_form(form):
+    clean, errors = check_person_form(form)
+    clean["numero_etudiant"], error = check_text(form["numero_etudiant"], "The student number", 20)
+    errors += [error] if error else []
+    clean["classe"], error = check_text(form["classe"], "The class", 50)
+    errors += [error] if error else []
+    if clean["numero_etudiant"] and student_number_exists(clean["numero_etudiant"]):
+        errors.append("A student with this student number already exists.")
+    return clean, errors
+
+
+# Checks the "new professor" form. Returns (clean values, list of error messages).
+def check_professor_form(form):
+    clean, errors = check_person_form(form)
+    clean["specialite"], error = check_text(form["specialite"], "The speciality")
+    errors += [error] if error else []
+    return clean, errors
+
+
+# Gets the student and the course of an enrolment form (error 404 if one is missing).
+def read_enrolment_form():
+    id_etudiant = to_int(request.form.get("id_etudiant"))
+    id_cours = to_int(request.form.get("id_cours"))
+    student = get_student(id_etudiant) if id_etudiant is not None else None
+    course = get_course(id_cours) if id_cours is not None else None
+    if student is None or course is None:
+        abort(404)
+    return student, course
+
+
+# "Users": the list of all the accounts (name, email, role).
+@app.route("/admin/")
+def admin_users():
+    user = get_logged_in_user()
+    problem = check_access(user, ROLE_ADMIN)
+    if problem:
+        return problem
+    return render_template("admin/users.html", users=get_all_users())
+
+
+# "New student": shows the form (GET) and creates the student account (POST).
+@app.route("/admin/students/new", methods=["GET", "POST"])
+def admin_student_new():
+    user = get_logged_in_user()
+    problem = check_access(user, ROLE_ADMIN)
+    if problem:
+        return problem
+
+    fields = ["nom", "prenom", "email", "password", "numero_etudiant", "classe"]
+    form = read_user_form(fields)
+    if request.method == "GET":
+        return render_template("admin/student_form.html", form=form)
+
+    clean, errors = check_student_form(form)
+    if errors:
+        flash_errors(errors)
+        return render_template("admin/student_form.html", form=form), 400
+
+    create_student_account(clean["nom"], clean["prenom"], clean["email"],
+                           hash_password(clean["password"]),
+                           clean["numero_etudiant"], clean["classe"])
+    flash("Student %s %s created." % (clean["prenom"], clean["nom"]), "success")
+    return redirect(url_for("admin_users"))
+
+
+# "New professor": shows the form (GET) and creates the professor account (POST).
+@app.route("/admin/professors/new", methods=["GET", "POST"])
+def admin_professor_new():
+    user = get_logged_in_user()
+    problem = check_access(user, ROLE_ADMIN)
+    if problem:
+        return problem
+
+    form = read_user_form(["nom", "prenom", "email", "password", "specialite"])
+    if request.method == "GET":
+        return render_template("admin/professor_form.html", form=form)
+
+    clean, errors = check_professor_form(form)
+    if errors:
+        flash_errors(errors)
+        return render_template("admin/professor_form.html", form=form), 400
+
+    create_professor_account(clean["nom"], clean["prenom"], clean["email"],
+                             hash_password(clean["password"]), clean["specialite"])
+    flash("Professor %s %s created." % (clean["prenom"], clean["nom"]), "success")
+    return redirect(url_for("admin_users"))
+
+
+# "Courses": every course with its enrolled students, and a form to enrol one more.
+@app.route("/admin/courses")
+def admin_courses():
+    user = get_logged_in_user()
+    problem = check_access(user, ROLE_ADMIN)
+    if problem:
+        return problem
+
+    courses = get_all_courses()
+    for course in courses:
+        course["students"] = get_students_of_course(course["id_cours"])
+    return render_template("admin/courses.html", courses=courses,
+                           all_students=get_all_students())
+
+
+# Enrols a student in a course (form on the "Courses" page).
+@app.route("/admin/enrolments/add", methods=["POST"])
+def admin_enrolment_add():
+    user = get_logged_in_user()
+    problem = check_access(user, ROLE_ADMIN)
+    if problem:
+        return problem
+
+    student, course = read_enrolment_form()
+    if is_enrolled(student["id_utilisateur"], course["id_cours"]):
+        flash("%s is already enrolled in %s." % (student["nom_complet"], course["nom_cours"]), "error")
+    else:
+        add_enrolment(student["id_utilisateur"], course["id_cours"])
+        flash("%s enrolled in %s." % (student["nom_complet"], course["nom_cours"]), "success")
+    return redirect(url_for("admin_courses"))
+
+
+# Removes the enrolment of a student in a course (his grades are kept).
+@app.route("/admin/enrolments/remove", methods=["POST"])
+def admin_enrolment_remove():
+    user = get_logged_in_user()
+    problem = check_access(user, ROLE_ADMIN)
+    if problem:
+        return problem
+
+    student, course = read_enrolment_form()
+    remove_enrolment(student["id_utilisateur"], course["id_cours"])
+    flash("%s removed from %s." % (student["nom_complet"], course["nom_cours"]), "success")
+    return redirect(url_for("admin_courses"))
+
+
+# ---------------------------------------------------------------------------
+# 7. Security headers and error pages
 # ---------------------------------------------------------------------------
 
 # Adds security headers to every answer (runs after each page).

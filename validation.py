@@ -43,3 +43,36 @@ def to_int(text):
         return int(text)
     except (TypeError, ValueError):
         return None
+
+
+PASSWORD_MIN_LENGTH = 8
+
+
+# Checks a required text field (name, class...): not empty, not too long.
+def check_text(text, label, max_length=100):
+    text = (text or "").strip()
+    if text == "":
+        return None, label + " is required."
+    if len(text) > max_length:
+        return None, label + " must not exceed %d characters." % max_length
+    return text, None
+
+
+# Checks an e-mail address (very simple: something@something.something).
+def check_email(text):
+    text = (text or "").strip().lower()
+    if text == "":
+        return None, "The email is required."
+    if len(text) > 255 or " " in text or "@" not in text or "." not in text.split("@")[-1]:
+        return None, "The email is not valid (e.g. name@school.lu)."
+    return text, None
+
+
+# Checks a new password: at least 8 characters.
+def check_new_password(text):
+    text = text or ""
+    if len(text) < PASSWORD_MIN_LENGTH:
+        return None, "The password must have at least %d characters." % PASSWORD_MIN_LENGTH
+    if len(text) > 200:
+        return None, "The password must not exceed 200 characters."
+    return text, None

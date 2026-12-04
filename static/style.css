@@ -650,3 +650,8 @@ body.login-page .footer { border-top: 1px solid var(--border); }
   .stat-value { font-size: 1.2rem; margin-bottom: .4rem; }
   .stat-unit { font-size: .8rem; }
 }
+
+/* Admin "Courses" page: the "Enrol a student" form under each course */
+.enrol-form { margin-top: 1rem; }
+.enrol-form .actions { margin-top: 0; flex-wrap: nowrap; }
+.enrol-form select { flex: 1; min-width: 0; }
