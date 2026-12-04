@@ -2,15 +2,20 @@
 
 Run by entrypoint.sh at start-up:   python seed.py
 It does nothing if the demo data is already there.
+The admin account is checked separately, so it is also added to an
+older database that already has the demo data.
 """
 import os
 from datetime import date
 
 from auth import ROLE_PROFESSOR, ROLE_STUDENT, hash_password
-from database import add_grade, find_user_by_email, run_change, run_one
+from database import add_grade, create_admin_account, find_user_by_email, run_change, run_one
 
 PROF_PASSWORD = "Prof123!"
 STUDENT_PASSWORD = "Student123!"
+
+# The demo admin: email, nom, prenom, password
+ADMIN = ("admin@school.lu", "GMS", "Admin", "Admin123!")
 
 PROFESSORS = [
     # email, nom, prenom, specialite
@@ -183,14 +188,28 @@ def seed_demo_data():
     return True
 
 
+# Adds the demo admin account if it is not there yet. Returns True if it was added.
+def ensure_admin_account():
+    email, nom, prenom, password = ADMIN
+    if find_user_by_email(email) is not None:
+        return False
+    create_admin_account(nom, prenom, email, hash_password(password))
+    return True
+
+
 # Starts the seeding (only if SEED_DEMO_DATA is not "false") and prints the result.
 def main():
     if os.environ.get("SEED_DEMO_DATA", "true").lower() == "false":
         print("SEED_DEMO_DATA is false - no demo data.")
-    elif seed_demo_data():
+        return
+    if seed_demo_data():
         print("Demo data inserted.")
     else:
         print("Demo data already present - nothing to do.")
+    if ensure_admin_account():
+        print("Admin account added (admin@school.lu).")
+    else:
+        print("Admin account already present.")
 
 
 if __name__ == "__main__":

@@ -1,15 +1,19 @@
 -- schema.sql : creates the 7 tables of the ER diagram (MLD).
 -- "IF NOT EXISTS" means it is safe to run this file many times.
 
--- The two possible roles of a user
+-- The three possible roles of a user
 DO $$
 BEGIN
-    CREATE TYPE role_utilisateur AS ENUM ('etudiant', 'professeur');
+    CREATE TYPE role_utilisateur AS ENUM ('etudiant', 'professeur', 'admin');
 EXCEPTION
     WHEN duplicate_object THEN NULL;
 END $$;
 
--- Every person who can log in (student or professor)
+-- Older databases were created with only 2 roles: add 'admin' to them.
+-- (The admin account itself is inserted later by seed.py, in a new transaction.)
+ALTER TYPE role_utilisateur ADD VALUE IF NOT EXISTS 'admin';
+
+-- Every person who can log in (student, professor or admin)
 CREATE TABLE IF NOT EXISTS utilisateur (
     id_utilisateur    SERIAL PRIMARY KEY,
     nom               VARCHAR(100) NOT NULL,

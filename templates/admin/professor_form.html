@@ -1,0 +1,25 @@
+{% extends "base.html" %}
+{% block title %}New professor{% endblock %}
+{% block content %}
+<section class="card narrow">
+  <h1>New professor</h1>
+  <p class="lede">Create a professor account. The professor can log in right away.</p>
+  <form method="post" novalidate>
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <label for="nom">Last name</label>
+    <input type="text" id="nom" name="nom" value="{{ form.nom }}" maxlength="100" required>
+    <label for="prenom">First name</label>
+    <input type="text" id="prenom" name="prenom" value="{{ form.prenom }}" maxlength="100" required>
+    <label for="email">Email</label>
+    <input type="email" id="email" name="email" value="{{ form.email }}" maxlength="255" required>
+    <label for="password">Password (at least 8 characters)</label>
+    <input type="password" id="password" name="password" autocomplete="new-password" required>
+    <label for="specialite">Speciality</label>
+    <input type="text" id="specialite" name="specialite" value="{{ form.specialite }}" maxlength="100" placeholder="e.g. Networks" required>
+    <div class="actions">
+      <button type="submit" class="button primary">Create professor</button>
+      <a class="button" href="{{ url_for('admin_users') }}">Cancel</a>
+    </div>
+  </form>
+</section>
+{% endblock %}

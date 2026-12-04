@@ -1,0 +1,64 @@
+{% extends "base.html" %}
+{% block title %}Courses{% endblock %}
+{% block content %}
+<div class="page-head">
+  <div>
+    <h1>Courses</h1>
+    <p class="lede">The students enrolled in each course. Only enrolled students can get a grade.</p>
+  </div>
+</div>
+{% if not courses %}
+  <div class="empty"><p>There is no course yet.</p></div>
+{% endif %}
+{% for c in courses %}
+<section class="card course-card accent-{{ loop.index0 % 4 }}">
+  <div class="card-head">
+    <h2>{{ c.nom_cours }}</h2>
+    <div class="pills">
+      <span class="pill">{{ c.nom_professeur }}</span>
+      <span class="pill">{{ c.students|length }} students enrolled</span>
+    </div>
+  </div>
+  {% if c.students %}
+  <div class="table-wrap">
+  <table>
+    <thead><tr><th>Student no.</th><th>Name</th><th></th></tr></thead>
+    <tbody>
+    {% for s in c.students %}
+      <tr>
+        <td>{{ s.numero_etudiant }}</td>
+        <td>{{ s.nom }} {{ s.prenom }}</td>
+        <td class="num">
+          <form method="post" action="{{ url_for('admin_enrolment_remove') }}" class="inline">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+            <input type="hidden" name="id_etudiant" value="{{ s.id_utilisateur }}">
+            <input type="hidden" name="id_cours" value="{{ c.id_cours }}">
+            <button type="submit" class="button">Remove</button>
+          </form>
+        </td>
+      </tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  </div>
+  {% else %}
+    <p class="muted">No student is enrolled in this course yet.</p>
+  {% endif %}
+  {% set enrolled_ids = c.students|map(attribute='id_utilisateur')|list %}
+  <form method="post" action="{{ url_for('admin_enrolment_add') }}" class="enrol-form">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <input type="hidden" name="id_cours" value="{{ c.id_cours }}">
+    <label for="enrol-{{ c.id_cours }}">Enrol a student</label>
+    <div class="actions">
+      <select id="enrol-{{ c.id_cours }}" name="id_etudiant" required>
+        <option value="">— choose a student —</option>
+        {% for s in all_students if s.id_utilisateur not in enrolled_ids %}
+          <option value="{{ s.id_utilisateur }}">{{ s.nom }} {{ s.prenom }} ({{ s.numero_etudiant }})</option>
+        {% endfor %}
+      </select>
+      <button type="submit" class="button primary">Enrol</button>
+    </div>
+  </form>
+</section>
+{% endfor %}
+{% endblock %}

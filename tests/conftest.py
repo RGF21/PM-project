@@ -14,7 +14,7 @@ os.environ["DATABASE_URL"] = os.environ["TEST_DATABASE_URL"]
 
 from app import app as flask_app            # noqa: E402  (after DATABASE_URL is set)
 from database import create_tables, find_user_by_email, run_change, run_one  # noqa: E402
-from seed import seed_demo_data              # noqa: E402
+from seed import ensure_admin_account, seed_demo_data  # noqa: E402
 
 
 # Deletes all the tables (so each test starts with a clean database).
@@ -30,6 +30,7 @@ def app():
     drop_tables()
     create_tables()
     seed_demo_data()
+    ensure_admin_account()
     flask_app.config["TESTING"] = True
     flask_app.config["WTF_CSRF_ENABLED"] = False    # tests do not send CSRF tokens
     return flask_app
@@ -57,6 +58,13 @@ def as_student(client):
 @pytest.fixture()
 def as_prof(client):
     login(client, "prof.martin@school.lu", "Prof123!")
+    return client
+
+
+# A browser already logged in as the admin.
+@pytest.fixture()
+def as_admin(client):
+    login(client, "admin@school.lu", "Admin123!")
     return client
 
 

@@ -23,7 +23,12 @@
     {% if session.get('user_id') %}
     {% set path = request.path %}
     <nav class="nav">
-      {% if session.get('role') == 'professeur' %}
+      {% if session.get('role') == 'admin' %}
+        <a href="{{ url_for('admin_users') }}" class="{{ 'is-active' if path == '/admin/' else '' }}" {% if path == '/admin/' %}aria-current="page"{% endif %}>Users</a>
+        <a href="{{ url_for('admin_student_new') }}" class="{{ 'is-active' if path == '/admin/students/new' else '' }}" {% if path == '/admin/students/new' %}aria-current="page"{% endif %}>New student</a>
+        <a href="{{ url_for('admin_professor_new') }}" class="{{ 'is-active' if path == '/admin/professors/new' else '' }}" {% if path == '/admin/professors/new' %}aria-current="page"{% endif %}>New professor</a>
+        <a href="{{ url_for('admin_courses') }}" class="{{ 'is-active' if path == '/admin/courses' else '' }}" {% if path == '/admin/courses' %}aria-current="page"{% endif %}>Courses</a>
+      {% elif session.get('role') == 'professeur' %}
         <a href="{{ url_for('dashboard') }}" class="{{ 'is-active' if path == '/professor/' or path.startswith('/professor/evaluations') else '' }}" {% if path == '/professor/' %}aria-current="page"{% endif %}>My courses</a>
         <a href="{{ url_for('students') }}" class="{{ 'is-active' if path.startswith('/professor/students') else '' }}" {% if path.startswith('/professor/students') %}aria-current="page"{% endif %}>Students</a>
         <a href="{{ url_for('grade_new') }}" class="{{ 'is-active' if path == '/professor/grades/new' else '' }}" {% if path == '/professor/grades/new' %}aria-current="page"{% endif %}>New grade</a>
@@ -45,7 +50,7 @@
         <span class="avatar" title="{{ full_name }}" aria-hidden="true">{{ initials }}</span>
         <span class="who-meta">
           <span class="who-name">{{ full_name }}</span>
-          <span class="badge">{{ 'Professor' if session.get('role') == 'professeur' else 'Student' }}</span>
+          <span class="badge">{{ {'admin': 'Admin', 'professeur': 'Professor'}.get(session.get('role'), 'Student') }}</span>
         </span>
       </div>
       <form method="post" action="{{ url_for('logout') }}" class="inline">
