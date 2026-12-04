@@ -7,6 +7,8 @@ A small web application for a school: **students** log in and see **only their o
 
 BTS Cloud Computing project – Flask · PostgreSQL · Docker Compose.
 
+Team: Rafael Gonçalves Fernandes, Ahmad Khurami, Franck Ndoumbe Assongo.
+
 ---
 
 ## 1. Quick start (one command)
@@ -67,6 +69,7 @@ The tables did not change between the versions.
 
 | Role | Email | Password | Notes |
 |---|---|---|---|
+| Admin | `admin@school.lu` | `Admin123!` | Manages users and enrolments |
 | Professor | `prof.martin@school.lu` | `Prof123!` | Teaches *Python Programming* and *Databases* |
 | Professor | `prof.dupont@school.lu` | `Prof123!` | Teaches *Mathematics* |
 | Student | `alex.student@school.lu` | `Student123!` | Grades in all 3 courses |
