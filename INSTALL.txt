@@ -4,6 +4,7 @@ GRADE MANAGEMENT SYSTEM - INSTALL ON UBUNTU (COMMANDS ONLY)
 STEP 1 - Install Docker
 sudo apt update
 sudo apt install -y docker.io docker-compose-v2 unzip
+sudo systemctl enable --now docker
 
 STEP 2 - Download the project from GitHub
 cd ~
