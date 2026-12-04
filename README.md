@@ -13,6 +13,7 @@ BTS Cloud Computing project – Flask · PostgreSQL · Docker Compose.
 
 Requirements: a Linux VM (Ubuntu) with **Docker Engine** and the **Docker Compose plugin**. Nothing else.
 To install them on Ubuntu: `sudo apt update && sudo apt install -y docker.io docker-compose-v2 unzip`
+To start Docker (and start it automatically after a reboot): `sudo systemctl enable --now docker`
 
 ```bash
 docker compose up --build

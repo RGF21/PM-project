@@ -32,6 +32,9 @@ sudo apt update
 # install Docker Engine and the Compose plugin ("docker compose")
 sudo apt install -y docker-ce docker-ce-cli containerd.io docker-buildx-plugin docker-compose-plugin
 
+# start Docker now, and start it automatically after a reboot
+sudo systemctl enable --now docker
+
 # check
 sudo systemctl status docker --no-pager
 sudo docker --version
