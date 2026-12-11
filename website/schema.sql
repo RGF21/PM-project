@@ -1,4 +1,5 @@
--- schema.sql : creates the 7 tables of the ER diagram (MLD).
+-- schema.sql : creates the 7 tables of the ER diagram (MLD),
+-- plus 1 small technical table for the login lock (tentative_pc).
 -- "IF NOT EXISTS" means it is safe to run this file many times.
 
 -- The three possible roles of a user
@@ -78,4 +79,17 @@ CREATE TABLE IF NOT EXISTS note (
     date_saisie   TIMESTAMPTZ NOT NULL DEFAULT now(),
     PRIMARY KEY (id_etudiant, id_evaluation),
     CONSTRAINT ck_note_valeur_0_20 CHECK (valeur_note >= 0 AND valeur_note <= 20)
+);
+
+-- Login rule "one account, one PC": the token of the PC that logged in last.
+-- Older databases get this column at startup.
+ALTER TABLE utilisateur ADD COLUMN IF NOT EXISTS jeton_session TEXT;
+
+-- Technical table (not part of the ER diagram): failed logins of each PC.
+-- A PC is recognised by its "gms_pc" cookie (a random id).
+-- After 3 failed logins, bloque_jusqua = now + 3 minutes.
+CREATE TABLE IF NOT EXISTS tentative_pc (
+    identifiant_pc VARCHAR(64) PRIMARY KEY,
+    tentatives     INTEGER NOT NULL DEFAULT 0,
+    bloque_jusqua  TIMESTAMPTZ
 );

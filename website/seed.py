@@ -1,6 +1,6 @@
 """seed.py - puts the demo data (accounts, courses, grades) in the database.
 
-Run by entrypoint.sh at start-up:   python seed.py
+Run by entrypoint.sh at start-up:   python -m website.seed
 It does nothing if the demo data is already there.
 The admin account is checked separately, so it is also added to an
 older database that already has the demo data.
@@ -8,8 +8,14 @@ older database that already has the demo data.
 import os
 from datetime import date
 
-from auth import ROLE_PROFESSOR, ROLE_STUDENT, hash_password
-from database import add_grade, create_admin_account, find_user_by_email, run_change, run_one
+from main import get_function
+from website.auth import ROLE_PROFESSOR, ROLE_STUDENT, hash_password
+from website.functions.db import run_change, run_one
+
+# SQL functions loaded by name from website/functions/.
+add_grade = get_function("add_grade")
+create_admin_account = get_function("create_admin_account")
+find_user_by_email = get_function("find_user_by_email")
 
 PROF_PASSWORD = "Prof123!"
 STUDENT_PASSWORD = "Student123!"

@@ -66,7 +66,7 @@ cd ~/PM-project-main
 ls
 ```
 
-The folder contains the code (`app.py`, `database.py`, ...), the Docker files, `documents/`
+The folder contains the code (`main.py`, `website/`, ...), the Docker files, `documents/`
 (Word files, diagrams), `screenshots/`, and this guide.
 
 ## 3. Create the settings file `.env`

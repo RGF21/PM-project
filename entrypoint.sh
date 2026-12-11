@@ -10,10 +10,10 @@ if [ -z "$SECRET_KEY" ]; then
 fi
 
 echo "[entrypoint] 1/3 Waiting for the database and creating the tables..."
-python -c "from database import wait_for_database, create_tables; wait_for_database(); create_tables()"
+python -c "from main import get_function; get_function('wait_for_database')(); get_function('create_tables')()"
 
 echo "[entrypoint] 2/3 Adding the demo data (skipped if already there)..."
-python seed.py
+python -m website.seed
 
 echo "[entrypoint] 3/3 Starting the web server: $*"
 exec "$@"

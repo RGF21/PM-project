@@ -1,6 +1,7 @@
 """app.py - the Flask web application (all the pages).
 
-Run by Gunicorn with:  gunicorn app:app
+Started from the project root with:  gunicorn main:app
+main.py loads this file and every SQL function (see get_function below).
 Each page is a small function. The address of the page is written
 just above it with @app.route(...).
 """
@@ -8,27 +9,49 @@ import os
 import secrets
 from datetime import timedelta
 
-from flask import Flask, abort, flash, redirect, render_template, request, session, url_for
+from flask import Flask, abort, flash, g, redirect, render_template, request, session, url_for
 from flask_wtf.csrf import CSRFError, CSRFProtect
 
-from auth import (
+from main import get_function
+from website.auth import (
     check_access, check_password, get_logged_in_user, home_url,
     hash_password, log_user_in, log_user_out, ROLE_ADMIN, ROLE_PROFESSOR, ROLE_STUDENT,
 )
-from database import (
-    add_enrolment, add_grade, create_professor_account, create_student_account,
-    find_user_by_email, get_all_courses, get_all_students, get_all_users,
-    get_course, get_courses_of_professor,
-    get_courses_shared_with_student, get_enrolments_of_professor, get_evaluation,
-    get_evaluations_of_course,
-    get_evaluations_of_professor, get_grade, get_grade_details,
-    get_grades_of_evaluation, get_grades_of_student, get_student,
-    get_students_of_course, get_students_of_professor, is_enrolled,
-    professor_owns_evaluation, remove_enrolment, student_number_exists, update_grade,
-)
-from validation import (
+from website.validation import (
     check_comment, check_email, check_grade, check_new_password, check_text, to_int,
 )
+
+# Each name is one file in website/functions/. Example: add_grade.py
+add_enrolment = get_function("add_enrolment")
+add_failed_login = get_function("add_failed_login")
+add_grade = get_function("add_grade")
+create_professor_account = get_function("create_professor_account")
+create_student_account = get_function("create_student_account")
+find_user_by_email = get_function("find_user_by_email")
+get_all_courses = get_function("get_all_courses")
+get_all_students = get_function("get_all_students")
+get_all_users = get_function("get_all_users")
+get_course = get_function("get_course")
+get_courses_of_professor = get_function("get_courses_of_professor")
+get_courses_shared_with_student = get_function("get_courses_shared_with_student")
+get_enrolments_of_professor = get_function("get_enrolments_of_professor")
+get_evaluation = get_function("get_evaluation")
+get_evaluations_of_course = get_function("get_evaluations_of_course")
+get_evaluations_of_professor = get_function("get_evaluations_of_professor")
+get_grade = get_function("get_grade")
+get_grade_details = get_function("get_grade_details")
+get_grades_of_evaluation = get_function("get_grades_of_evaluation")
+get_grades_of_student = get_function("get_grades_of_student")
+get_pc_attempts = get_function("get_pc_attempts")
+get_student = get_function("get_student")
+get_students_of_course = get_function("get_students_of_course")
+get_students_of_professor = get_function("get_students_of_professor")
+is_enrolled = get_function("is_enrolled")
+professor_owns_evaluation = get_function("professor_owns_evaluation")
+remove_enrolment = get_function("remove_enrolment")
+reset_failed_logins = get_function("reset_failed_logins")
+student_number_exists = get_function("student_number_exists")
+update_grade = get_function("update_grade")
 
 # ---------------------------------------------------------------------------
 # 1. Create the application and its settings
@@ -46,6 +69,12 @@ app.config["PERMANENT_SESSION_LIFETIME"] = timedelta(hours=1)
 
 # CSRF protection: every form must contain a secret token (see the templates).
 CSRFProtect(app)
+
+# The "gms_pc" cookie gives each PC (browser) a random id, used to count its
+# failed logins. It is separate from the session, because login empties the session.
+PC_COOKIE_NAME = "gms_pc"
+PC_COOKIE_LIFETIME = timedelta(days=365)
+LOCK_MESSAGE = "Too many failed attempts. Try again in 3 minutes."
 
 
 # ---------------------------------------------------------------------------
@@ -159,6 +188,29 @@ def show_new_grade_form(user, form, status_code=200):
     ), status_code
 
 
+# Returns the id of this PC (from the gms_pc cookie).
+# A PC without a valid cookie gets a new random id; the cookie is sent in
+# add_pc_cookie() at the end of the request.
+def get_pc_id():
+    pc_id = request.cookies.get(PC_COOKIE_NAME, "")
+    if len(pc_id) == 32 and all(c in "0123456789abcdef" for c in pc_id):
+        return pc_id
+    if "new_pc_id" not in g:
+        g.new_pc_id = secrets.token_hex(16)
+    return g.new_pc_id
+
+
+# True if this PC is blocked right now. When a lock is over, the counter goes back to 0.
+def pc_is_blocked(pc_id):
+    attempts = get_pc_attempts(pc_id)
+    if attempts is None or attempts["bloque_jusqua"] is None:
+        return False
+    if attempts["bloque"]:
+        return True
+    reset_failed_logins(pc_id)       # the 3 minutes are over
+    return False
+
+
 # ---------------------------------------------------------------------------
 # 3. Pages for everybody: home, login, logout, health
 # ---------------------------------------------------------------------------
@@ -179,22 +231,37 @@ def login():
     if user is not None:
         return redirect(home_url(user))
 
+    pc_id = get_pc_id()
+
     if request.method == "GET":
         return render_template("auth/login.html", email="")
 
     email = (request.form.get("email") or "").strip().lower()
     password = request.form.get("password") or ""
 
+    # This PC made 3 failed logins less than 3 minutes ago: refuse,
+    # even if the password is right. (Other PCs can still log in.)
+    if pc_is_blocked(pc_id):
+        flash(LOCK_MESSAGE, "error")
+        return render_template("auth/login.html", email=email), 429
+
+    # Empty fields are not counted as a failed login.
     if email == "" or password == "":
         flash("Please enter your email and password.", "error")
         return render_template("auth/login.html", email=email), 400
 
     user = find_user_by_email(email)
     if user is None or not check_password(password, user["mot_de_passe_hash"]):
+        # Wrong password or unknown e-mail: 1 more failed login for this PC.
+        if add_failed_login(pc_id):
+            flash(LOCK_MESSAGE, "error")
+            return render_template("auth/login.html", email=email), 429
         # Same message for "unknown e-mail" and "wrong password"
         flash("Invalid email or password.", "error")
         return render_template("auth/login.html", email=email), 401
 
+    # Good login: this PC's counter goes back to 0.
+    reset_failed_logins(pc_id)
     log_user_in(user)
     flash("Welcome, " + user["prenom"] + "!", "success")
     return redirect(home_url(user))
@@ -552,6 +619,19 @@ def admin_enrolment_remove():
 # ---------------------------------------------------------------------------
 # 7. Security headers and error pages
 # ---------------------------------------------------------------------------
+
+# Sends the gms_pc cookie when this PC just got a new id (see get_pc_id).
+@app.after_request
+def add_pc_cookie(response):
+    if "new_pc_id" in g:
+        response.set_cookie(
+            PC_COOKIE_NAME, g.new_pc_id,
+            max_age=int(PC_COOKIE_LIFETIME.total_seconds()),
+            httponly=True, samesite="Lax",
+            secure=app.config["SESSION_COOKIE_SECURE"],
+        )
+    return response
+
 
 # Adds security headers to every answer (runs after each page).
 @app.after_request
