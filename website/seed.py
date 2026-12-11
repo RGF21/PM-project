@@ -12,7 +12,7 @@ from main import get_function
 from website.auth import ROLE_PROFESSOR, ROLE_STUDENT, hash_password
 from website.functions.db import run_change, run_one
 
-# SQL functions loaded by name from website/functions/.
+# SQL functions loaded by name. main.py looks in website/functions/add, get, and the other folders.
 add_grade = get_function("add_grade")
 create_admin_account = get_function("create_admin_account")
 find_user_by_email = get_function("find_user_by_email")

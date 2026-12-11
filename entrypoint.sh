@@ -10,6 +10,7 @@ if [ -z "$SECRET_KEY" ]; then
 fi
 
 echo "[entrypoint] 1/3 Waiting for the database and creating the tables..."
+# get_function searches website/functions/setup/ and website/functions/add/ (and the other folders).
 python -c "from main import get_function; get_function('wait_for_database')(); get_function('create_tables')()"
 
 echo "[entrypoint] 2/3 Adding the demo data (skipped if already there)..."

@@ -16,7 +16,8 @@ from flask import abort, flash, redirect, session, url_for
 
 from main import get_function
 
-# Session token functions. Each one is a file in website/functions/.
+# Session token functions. Each one is a file under website/functions/
+# (save is in edit/, clear is in remove/, get_user_by_id is in get/).
 clear_session_token = get_function("clear_session_token")
 get_user_by_id = get_function("get_user_by_id")
 save_session_token = get_function("save_session_token")
