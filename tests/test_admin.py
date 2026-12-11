@@ -2,7 +2,11 @@
 import re
 
 from conftest import evaluation_id, login, user_id
-from database import find_user_by_email, is_enrolled, run_one
+from main import get_function
+from website.functions.db import run_one
+
+find_user_by_email = get_function("find_user_by_email")
+is_enrolled = get_function("is_enrolled")
 
 
 # Finds the <option> of a select for one value and returns its HTML text.

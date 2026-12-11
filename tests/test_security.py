@@ -1,7 +1,7 @@
 """Password hashing and input validation."""
-from auth import check_password, hash_password
-from database import run_query
-from validation import check_comment, check_grade, to_int
+from website.auth import check_password, hash_password
+from website.functions.db import run_query
+from website.validation import check_comment, check_grade, to_int
 
 
 def test_hash_is_argon2id_and_salted():

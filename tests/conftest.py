@@ -12,15 +12,18 @@ if "TEST_DATABASE_URL" not in os.environ:
     pytest.exit("Set TEST_DATABASE_URL first (see README, section 'Running the tests').")
 os.environ["DATABASE_URL"] = os.environ["TEST_DATABASE_URL"]
 
-from app import app as flask_app            # noqa: E402  (after DATABASE_URL is set)
-from database import create_tables, find_user_by_email, run_change, run_one  # noqa: E402
-from seed import ensure_admin_account, seed_demo_data  # noqa: E402
+from main import app as flask_app, get_function  # noqa: E402  (after DATABASE_URL is set)
+from website.functions.db import run_change, run_one  # noqa: E402
+from website.seed import ensure_admin_account, seed_demo_data  # noqa: E402
+
+create_tables = get_function("create_tables")
+find_user_by_email = get_function("find_user_by_email")
 
 
 # Deletes all the tables (so each test starts with a clean database).
 def drop_tables():
     run_change("DROP TABLE IF EXISTS note, inscription, evaluation, cours, "
-               "professeur, etudiant, utilisateur CASCADE")
+               "professeur, etudiant, utilisateur, tentative_pc CASCADE")
     run_change("DROP TYPE IF EXISTS role_utilisateur")
 
 

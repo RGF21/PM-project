@@ -2,12 +2,24 @@
 
 "session" is a small box of data that Flask keeps for each visitor
 (inside a signed cookie). We store the id of the logged-in user in it.
+
+Rule "one account, one PC": at login we create a random token and save it
+both in the session and in the database (utilisateur.jeton_session).
+If the same account logs in on another PC, the database gets a new token,
+so the old PC no longer matches and is logged out on its next click.
 """
+import secrets
+
 from argon2 import PasswordHasher
 from argon2.exceptions import InvalidHashError, VerificationError
-from flask import abort, redirect, session, url_for
+from flask import abort, flash, redirect, session, url_for
 
-from database import get_user_by_id
+from main import get_function
+
+# Session token functions. Each one is a file in website/functions/.
+clear_session_token = get_function("clear_session_token")
+get_user_by_id = get_function("get_user_by_id")
+save_session_token = get_function("save_session_token")
 
 # The tool that hashes passwords (Argon2id, with a random salt).
 password_hasher = PasswordHasher()
@@ -50,20 +62,33 @@ def get_logged_in_user():
     if user is None or user["role"] != session.get("role"):
         session.clear()
         return None
+    # Another PC logged in to this account after us: this PC is logged out.
+    if user["jeton_session"] is None or user["jeton_session"] != session.get("jeton_session"):
+        session.clear()
+        flash("You were logged out because this account logged in on another PC.", "error")
+        return None
     return user
 
 
 # Logs the user in: starts a fresh session and remembers who the user is.
+# A new token replaces the old one, so another PC on this account is logged out.
 def log_user_in(user):
+    jeton = secrets.token_hex(32)
+    save_session_token(user["id_utilisateur"], jeton)
     session.clear()
     session.permanent = True
     session["user_id"] = user["id_utilisateur"]
     session["role"] = user["role"]
     session["nom_complet"] = user["nom_complet"]
+    session["jeton_session"] = jeton
 
 
-# Logs the user out: empties the session.
+# Logs the user out: removes our token from the database and empties the session.
 def log_user_out():
+    user_id = session.get("user_id")
+    jeton = session.get("jeton_session")
+    if user_id is not None and jeton:
+        clear_session_token(user_id, jeton)
     session.clear()
 
 

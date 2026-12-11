@@ -24,7 +24,7 @@ docker compose up --build
 Open **http://localhost:8000** and log in with one of the demo accounts below.
 
 The first start builds the image, starts PostgreSQL, waits until it is healthy, creates the
-tables (from `schema.sql`) and inserts the demo data. Later starts just use `docker compose up`.
+tables (from `website/schema.sql`) and inserts the demo data. Later starts just use `docker compose up`.
 
 Optional – use your own passwords/secret (recommended outside a demo):
 
@@ -62,7 +62,7 @@ curl http://localhost:8000/health
 ```
 
 The new folder has the same name, so Docker uses the same database and all grades are kept.
-The tables did not change between the versions.
+Startup adds the session-token column and the login-lock table if they are missing.
 
 
 ## 2. Demo accounts
@@ -87,8 +87,8 @@ Seeding is idempotent (it is skipped if the data already exists). Set `SEED_DEMO
 | Language / framework | Python 3.12, **Flask 3** with Jinja2 templates |
 | Application server | **Gunicorn** (3 workers) |
 | Database | **PostgreSQL 16** (official image) |
-| Database access | **psycopg 3** with plain SQL (no ORM) in `database.py` |
-| Tables | `schema.sql` (plain SQL, run at start-up by `create_tables()`) |
+| Database access | **psycopg 3** with plain SQL (no ORM). One query per file in `website/functions/` |
+| Tables | `website/schema.sql` (plain SQL, run at start-up by `create_tables()`) |
 | Password hashing | **argon2-cffi** (Argon2id, random salt per password) |
 | CSRF protection | Flask-WTF `CSRFProtect` |
 | Containers | **Docker Compose** – services `app` and `db`, named volume `pgdata` |
@@ -98,8 +98,8 @@ Seeding is idempotent (it is skipped if the data already exists). Set `SEED_DEMO
 
 ```
  Browser ──HTTP :8000──►  app container (python:3.12-slim, non-root)
-                          entrypoint.sh: wait for DB → create tables → seed → gunicorn
-                          Flask app  (app.py + database.py + auth.py ...)
+                          entrypoint.sh: wait for DB → create tables → seed → gunicorn main:app
+                          Flask app  (main.py → website/app.py + website/functions/*.py)
                                 │  plain SQL + psycopg 3
                                 ▼
                           db container (postgres:16)  ── volume pgdata
@@ -112,28 +112,29 @@ The database port is **not** published on the host: only the `app` container can
 
 | Table | Columns |
 |---|---|
-| `utilisateur` | **id_utilisateur** PK, nom, prenom, email UNIQUE, mot_de_passe_hash, role ENUM(`etudiant`,`professeur`) |
+| `utilisateur` | **id_utilisateur** PK, nom, prenom, email UNIQUE, mot_de_passe_hash, role ENUM(`etudiant`,`professeur`,`admin`), jeton_session |
 | `etudiant` | **#id_utilisateur** PK/FK, numero_etudiant UNIQUE, classe |
 | `professeur` | **#id_utilisateur** PK/FK, specialite |
 | `cours` | **id_cours** PK, nom_cours, coefficient DECIMAL(4,2), #id_professeur FK |
 | `evaluation` | **id_evaluation** PK, titre, date, type, #id_cours FK |
 | `note` | **#id_etudiant + #id_evaluation** PK, valeur_note DECIMAL(4,2) CHECK 0–20, commentaire, date_saisie |
 | `inscription` | **#id_etudiant + #id_cours** PK |
+| `tentative_pc` | **identifiant_pc** PK, tentatives, bloque_jusqua (login lock, not part of the ER diagram) |
 
 ## 6. User stories → features
 
 | US | Story | Where it is implemented |
 |---|---|---|
-| US01 | Student login (clear error on wrong credentials, password hidden, logout link) | `app.py` `login()`, `templates/auth/login.html`, logout button in `base.html` |
-| US02 | Student sees own grades grouped by course | `app.py` `my_grades()`, `templates/student/grades.html` |
-| US03 | Logout ends the session | `app.py` `logout()` + `auth.py` `log_user_out()` (`session.clear()`, POST + CSRF) |
+| US01 | Student login (clear error on wrong credentials, password hidden, logout link) | `website/app.py` `login()`, `templates/auth/login.html`, logout button in `base.html` |
+| US02 | Student sees own grades grouped by course | `website/app.py` `my_grades()`, `templates/student/grades.html` |
+| US03 | Logout ends the session | `website/app.py` `logout()` + `website/auth.py` `log_user_out()` (`session.clear()`, POST + CSRF) |
 | US04 | Message when there are no grades yet | `templates/student/grades.html` (try `sofia.student@school.lu`) |
-| US05 | Grade details (course, evaluation, value, comment) | `app.py` `grade_detail()` |
-| US06 | Server-side access control | `auth.py` `check_access()` at the start of every protected page; queries always filtered by the logged-in student id; other students' grades → 404; not logged in → redirect to `/login` |
+| US05 | Grade details (course, evaluation, value, comment) | `website/app.py` `grade_detail()` |
+| US06 | Server-side access control | `website/auth.py` `check_access()` at the start of every protected page; queries always filtered by the logged-in student id; other students' grades → 404; not logged in → redirect to `/login` |
 | US07 | Professor login; students blocked from professor pages | same login page; every `/professor/*` route starts with `check_access(user, ROLE_PROFESSOR)` → **403** for students |
-| US08 | Professor views / searches students (clear message if none found) | `app.py` `students()` + `database.py` `get_students_of_professor()` (search by name, number, email, class) |
-| US09 | Professor creates a grade (validated, success message) | `app.py` `grade_new()`, `validation.py` |
-| US10 | Professor updates a grade (invalid values rejected) | `app.py` `grade_edit()` |
+| US08 | Professor views / searches students (clear message if none found) | `website/app.py` `students()` + `website/functions/get_students_of_professor.py` (search by name, number, email, class) |
+| US09 | Professor creates a grade (validated, success message) | `website/app.py` `grade_new()`, `website/validation.py` |
+| US10 | Professor updates a grade (invalid values rejected) | `website/app.py` `grade_edit()` |
 | US11 | Success / error message after saving | flash messages in `base.html` |
 | US12 | Professor logout | same `logout()` route |
 
@@ -145,23 +146,29 @@ created once per student/evaluation (then it is edited).
 
 ```
 grade-management-system/
-├── app.py                 # the Flask app: all the pages (routes), error pages, security headers
-├── database.py            # all the SQL: connection + one small function per query
-├── auth.py                # password hashing (Argon2id), login state, access checks
-├── validation.py          # checks the grade / comment typed in the forms
-├── seed.py                # demo data (accounts, courses, grades)
-├── schema.sql             # CREATE TABLE of the 7 tables (the ER diagram / MLD)
-├── templates/             # Jinja2 HTML templates (base layout, auth, student, professor, errors)
-├── static/style.css       # plain CSS, no CDN
-├── tests/                 # pytest tests (conftest.py + 3 test files)
-├── entrypoint.sh          # wait for DB → create tables → seed → start Gunicorn
-├── Dockerfile             # python:3.12-slim, non-root user, Gunicorn
-├── docker-compose.yml     # services app + db, volume pgdata, healthcheck
-├── docker-compose.test.yml# runs the tests in Docker with a throw-away PostgreSQL
-├── requirements.txt       # pinned runtime dependencies
-├── requirements-dev.txt   # + pytest
+├── main.py                     # loads SQL functions from website/functions/ and exposes app
+├── website/
+│   ├── app.py                  # the Flask app: all the pages (routes), error pages, security headers
+│   ├── auth.py                 # password hashing (Argon2id), login state, access checks
+│   ├── validation.py           # checks the grade / comment typed in the forms
+│   ├── seed.py                 # demo data (accounts, courses, grades)
+│   ├── schema.sql              # CREATE TABLE (the ER diagram / MLD + the login lock)
+│   ├── functions/
+│   │   ├── db.py               # connection helpers only: get_connection, run_query, run_one, run_change
+│   │   ├── add_grade.py        # one SQL function per file (same name as the file)
+│   │   ├── find_user_by_email.py
+│   │   └── ...                 # every other SQL function, same pattern
+│   ├── templates/              # Jinja2 HTML templates (base layout, auth, student, professor, errors)
+│   └── static/                 # style.css and app.js, no CDN
+├── tests/                      # pytest (conftest.py + test files, including login rules)
+├── entrypoint.sh               # wait for DB → create tables → seed → start Gunicorn (main:app)
+├── Dockerfile                  # python:3.12-slim, non-root user, Gunicorn
+├── docker-compose.yml          # services app + db, volume pgdata, healthcheck
+├── docker-compose.test.yml     # runs the tests in Docker with a throw-away PostgreSQL
+├── requirements.txt            # pinned runtime dependencies
+├── requirements-dev.txt        # + pytest
 ├── pytest.ini
-├── .env.example           # template for .env
+├── .env.example                # template for .env
 ├── .dockerignore / .gitignore
 └── README.md
 ```
@@ -171,6 +178,8 @@ grade-management-system/
 - **Passwords** are hashed with **Argon2id** (argon2-cffi, OWASP's first recommendation); only the
   hash is stored in `utilisateur.mot_de_passe_hash`.
 - **Same error message** for an unknown email and a wrong password.
+- **PC lock:** 3 failed logins on the same PC (`gms_pc` cookie, table `tentative_pc`) block that PC for 3 minutes. A correct password does not bypass the lock. Other PCs are not blocked.
+- **One active login:** login stores a random token in `utilisateur.jeton_session`. A second login replaces it, so the previous PC is logged out.
 - **Access control is done on the server** for every request (`check_access()` + queries filtered by the
   logged-in user). Hiding links in the page is never relied on.
 - **CSRF protection** on every form (Flask-WTF); logout is a POST with a CSRF token.
@@ -196,9 +205,10 @@ docker compose -f docker-compose.test.yml up --build --abort-on-container-exit -
 docker compose -f docker-compose.test.yml down -v
 ```
 
-They cover password hashing, grade validation, login errors, logout, the empty state,
-students seeing only their own grades, 403 on professor pages for students, professors
-not being able to grade other professors' courses, CSRF, cookie flags and create/update of grades.
+They cover password hashing, grade validation, login errors, the 3-attempt PC lock,
+one login per account, logout, the empty state, students seeing only their own grades,
+403 on professor pages for students, professors not being able to grade other professors'
+courses, CSRF, cookie flags and create/update of grades.
 
 ## Repository contents
 
