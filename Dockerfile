@@ -8,10 +8,8 @@ ENV PYTHONDONTWRITEBYTECODE=1 \
 WORKDIR /app
 
 # Install dependencies first (better layer caching)
-# (the tests use REQUIREMENTS=requirements-dev.txt, see docker-compose.test.yml)
-ARG REQUIREMENTS=requirements.txt
-COPY requirements.txt requirements-dev.txt ./
-RUN pip install -r ${REQUIREMENTS}
+COPY requirements.txt ./
+RUN pip install -r requirements.txt
 
 # Copy the application code
 COPY . .

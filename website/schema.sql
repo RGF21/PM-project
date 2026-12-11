@@ -81,10 +81,6 @@ CREATE TABLE IF NOT EXISTS note (
     CONSTRAINT ck_note_valeur_0_20 CHECK (valeur_note >= 0 AND valeur_note <= 20)
 );
 
--- Login rule "one account, one PC": the token of the PC that logged in last.
--- Older databases get this column at startup.
-ALTER TABLE utilisateur ADD COLUMN IF NOT EXISTS jeton_session TEXT;
-
 -- Technical table (not part of the ER diagram): failed logins of each PC.
 -- A PC is recognised by its "gms_pc" cookie (a random id).
 -- After 3 failed logins, bloque_jusqua = now + 3 minutes.
