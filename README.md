@@ -108,7 +108,21 @@ Seeding is idempotent (it is skipped if the data already exists). Set `SEED_DEMO
 
 The database port is **not** published on the host: only the `app` container can reach it.
 
-## 5. Data model (matches the ER diagram / MLD)
+## 5. Database Design (MCD & MLD)
+
+The diagrams below match `website/schema.sql`. English names on the pictures are the same tables as the French identifiers in that file (`user` → `utilisateur`, `student` → `etudiant`, `professor` → `professeur`, `course` → `cours`, `evaluation` → `evaluation`, `grade` → `note`, `enrolment` → `inscription`).
+
+**Conceptual Data Model (MCD)** — Merise notation. Cardinalities are `(min, max)` and are read from the entity toward the association. `STUDENT` and `PROFESSOR` are specializations of `USER`; `admin` is a value of `role`, not its own entity. The `receives` association carries the grade value, the comment, and the recording date.
+
+![Conceptual Data Model (MCD), Merise notation](documents/mcd.png)
+
+**Logical Data Model (MLD)** — PostgreSQL 16, crow's-foot notation. This is the table layout the application creates at start-up. The login-lock table `pc_login_attempt` (`tentative_pc` in SQL) is technical and is not part of the MCD.
+
+![Logical Data Model (MLD), PostgreSQL 16 crow's-foot notation](documents/mld.png)
+
+The full 18-page write-up, with both diagrams in Chapter 4, is [Grade_Management_System_Documentation.docx](documents/Grade_Management_System_Documentation.docx).
+
+## 6. Data model (matches the MCD and MLD)
 
 | Table | Columns |
 |---|---|
@@ -119,9 +133,9 @@ The database port is **not** published on the host: only the `app` container can
 | `evaluation` | **id_evaluation** PK, titre, date, type, #id_cours FK |
 | `note` | **#id_etudiant + #id_evaluation** PK, valeur_note DECIMAL(4,2) CHECK 0–20, commentaire, date_saisie |
 | `inscription` | **#id_etudiant + #id_cours** PK |
-| `tentative_pc` | **identifiant_pc** PK, tentatives, bloque_jusqua (login lock, not part of the ER diagram) |
+| `tentative_pc` | **identifiant_pc** PK, tentatives, bloque_jusqua (login lock, not part of the MCD) |
 
-## 6. User stories → features
+## 7. User stories → features
 
 | US | Story | Where it is implemented |
 |---|---|---|
@@ -142,7 +156,7 @@ Extra business rules: a professor can only see and grade evaluations of **his ow
 (other courses → 403), only for students **enrolled** in that course, and a grade can only be
 created once per student/evaluation (then it is edited).
 
-## 7. Project structure
+## 8. Project structure
 
 ```
 grade-management-system/
@@ -152,7 +166,7 @@ grade-management-system/
 │   ├── auth.py                 # password hashing (Argon2id), login state, access checks
 │   ├── validation.py           # checks the grade / comment typed in the forms
 │   ├── seed.py                 # demo data (accounts, courses, grades)
-│   ├── schema.sql              # CREATE TABLE (the ER diagram / MLD + the login lock)
+│   ├── schema.sql              # CREATE TABLE (the MCD / MLD + the login lock)
 │   ├── functions/
 │   │   ├── db.py               # connection helpers only: get_connection, run_query, run_one, run_change
 │   │   ├── add/                # create records (accounts, grades, enrolments, tables)
@@ -175,7 +189,7 @@ grade-management-system/
 └── README.md
 ```
 
-## 8. Security notes
+## 9. Security notes
 
 - **Passwords** are hashed with **Argon2id** (argon2-cffi, OWASP's first recommendation); only the
   hash is stored in `utilisateur.mot_de_passe_hash`.
@@ -197,7 +211,7 @@ grade-management-system/
   credentials come from `.env` (never committed – see `.gitignore`).
 - The demo passwords are for the presentation only. Change them / disable `SEED_DEMO_DATA` for real use.
 
-## 9. Running the tests
+## 10. Running the tests
 
 The tests need a PostgreSQL database (the tables of that database are deleted and re-created
 for every test, so never use your real one).
@@ -216,5 +230,5 @@ courses, CSRF, cookie flags and create/update of grades.
 
 - `INSTALL.txt`: install on Ubuntu, commands only, plus how to update from an older version.
 - `RUN_ON_UBUNTU.md` / `RUN_ON_UBUNTU.txt`: longer step-by-step guide for an Ubuntu server.
-- `documents/`: planning, research, architecture (updated for the simplified code), ER diagram, function list, study guide, demo script, reflection.
+- `documents/`: planning, research, architecture, English [MCD](documents/mcd.png) and [MLD](documents/mld.png), [Grade Management System documentation](documents/Grade_Management_System_Documentation.docx) (Chapter 4 embeds both diagrams), ER diagram, function list, study guide, demo script, reflection.
 - `screenshots/`: screenshots of the website.
