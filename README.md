@@ -95,6 +95,8 @@ Seeding is idempotent (it is skipped if the data already exists). Set `SEED_DEMO
 
 ## 4. Architecture
 
+The public deployment is drawn in [`documents/architecture_presentation.png`](documents/architecture_presentation.png): the browser uses HTTPS to nginx on the server, nginx forwards to the app container on `127.0.0.1:8000`, and the app reaches PostgreSQL only on the private Docker network. Database files stay in the `pgdata` volume.
+
 ```
  Browser ──HTTP :8000──►  app container (python:3.12-slim, non-root)
                           entrypoint.sh: wait for DB → create tables → seed → gunicorn main:app
@@ -107,7 +109,9 @@ Seeding is idempotent (it is skipped if the data already exists). Set `SEED_DEMO
 
 The database port is **not** published on the host: only the `app` container can reach it.
 
-## 5. Data model (matches the ER diagram / MLD)
+## 5. Data model
+
+The conceptual model is [`documents/mcd.png`](documents/mcd.png) and the logical model is [`documents/mld.png`](documents/mld.png). The columns below are the French names from `website/schema.sql`. `tentative_pc` is the login-lock table and appears on the logical model only.
 
 | Table | Columns |
 |---|---|
@@ -195,5 +199,5 @@ grade-management-system/
 
 - `INSTALL.txt`: install on Ubuntu, commands only, plus how to update from an older version.
 - `RUN_ON_UBUNTU.md` / `RUN_ON_UBUNTU.txt`: longer step-by-step guide for an Ubuntu server.
-- `documents/`: planning, research, architecture (updated for the simplified code), ER diagram, function list, study guide, demo script, reflection.
+- `documents/`: `Grade_Management_System_Documentation.docx` (project write-up, chapters 1–6), `mcd.png` and `mld.png` (data models), `architecture_presentation.png` (deployment diagram), plus planning, research, the function list, study guide, demo script, and reflection.
 - `screenshots/`: screenshots of the website.

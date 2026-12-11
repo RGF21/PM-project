@@ -67,7 +67,7 @@ ls
 ```
 
 The folder contains the code (`main.py`, `website/`, ...), the Docker files, `documents/`
-(Word files, diagrams), `screenshots/`, and this guide.
+(`Grade_Management_System_Documentation.docx`, `mcd.png`, `mld.png`, `architecture_presentation.png`), `screenshots/`, and this guide.
 
 ## 3. Create the settings file `.env`
 
