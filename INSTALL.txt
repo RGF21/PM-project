@@ -66,7 +66,7 @@ sudo docker compose ps
 curl http://localhost:8000/health
 
 The new folder has the same name as the old one, so Docker uses the same
-database and all grades are kept. Startup adds the session-token column
-and the login-lock table if they are missing.
+database and all grades are kept. Startup adds the login-lock table if it
+is missing.
 If your old folder has another name, use that name in STEP 2 and keep the
 new folder with the same name too.

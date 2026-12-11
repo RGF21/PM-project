@@ -62,7 +62,7 @@ curl http://localhost:8000/health
 ```
 
 The new folder has the same name, so Docker uses the same database and all grades are kept.
-Startup adds the session-token column and the login-lock table if they are missing.
+Startup adds the login-lock table if it is missing.
 
 
 ## 2. Demo accounts
@@ -92,9 +92,10 @@ Seeding is idempotent (it is skipped if the data already exists). Set `SEED_DEMO
 | Password hashing | **argon2-cffi** (Argon2id, random salt per password) |
 | CSRF protection | Flask-WTF `CSRFProtect` |
 | Containers | **Docker Compose** – services `app` and `db`, named volume `pgdata` |
-| Tests | pytest (on a PostgreSQL database) |
 
 ## 4. Architecture
+
+The public deployment is drawn in [`documents/architecture_presentation.png`](documents/architecture_presentation.png): the browser uses HTTPS to nginx on the server, nginx forwards to the app container on `127.0.0.1:8000`, and the app reaches PostgreSQL only on the private Docker network. Database files stay in the `pgdata` volume.
 
 ```
  Browser ──HTTP :8000──►  app container (python:3.12-slim, non-root)
@@ -108,25 +109,25 @@ Seeding is idempotent (it is skipped if the data already exists). Set `SEED_DEMO
 
 The database port is **not** published on the host: only the `app` container can reach it.
 
-## 5. Database Design (MCD & MLD)
+## 5. Database design (MCD and MLD)
 
 The diagrams below match `website/schema.sql`. English names on the pictures are the same tables as the French identifiers in that file (`user` → `utilisateur`, `student` → `etudiant`, `professor` → `professeur`, `course` → `cours`, `evaluation` → `evaluation`, `grade` → `note`, `enrolment` → `inscription`).
 
-**Conceptual Data Model (MCD)** — Merise notation. Cardinalities are `(min, max)` and are read from the entity toward the association. `STUDENT` and `PROFESSOR` are specializations of `USER`; `admin` is a value of `role`, not its own entity. The `receives` association carries the grade value, the comment, and the recording date.
+**Conceptual data model (MCD)** — Merise notation. Cardinalities are `(min, max)` and are read from the entity toward the association. `STUDENT` and `PROFESSOR` are specializations of `USER`; `admin` is a value of `role`, not its own entity. The `receives` association carries the grade value, the comment, and the recording date.
 
-![Conceptual Data Model (MCD), Merise notation](documents/mcd.png)
+![Conceptual data model (MCD), Merise notation](documents/mcd.png)
 
-**Logical Data Model (MLD)** — PostgreSQL 16, crow's-foot notation. This is the table layout the application creates at start-up. The login-lock table `pc_login_attempt` (`tentative_pc` in SQL) is technical and is not part of the MCD.
+**Logical data model (MLD)** — PostgreSQL 16, crow's-foot notation. This is the table layout the application creates at start-up. The login-lock table `pc_login_attempt` (`tentative_pc` in SQL) is technical and is not part of the MCD.
 
-![Logical Data Model (MLD), PostgreSQL 16 crow's-foot notation](documents/mld.png)
+![Logical data model (MLD), PostgreSQL 16 crow's-foot notation](documents/mld.png)
 
-The full 18-page write-up, with both diagrams in Chapter 4, is [Grade_Management_System_Documentation.docx](documents/Grade_Management_System_Documentation.docx).
+The project write-up, chapters 1–6, with both diagrams in Chapter 4, is [Grade_Management_System_Documentation.docx](documents/Grade_Management_System_Documentation.docx).
 
 ## 6. Data model (matches the MCD and MLD)
 
 | Table | Columns |
 |---|---|
-| `utilisateur` | **id_utilisateur** PK, nom, prenom, email UNIQUE, mot_de_passe_hash, role ENUM(`etudiant`,`professeur`,`admin`), jeton_session |
+| `utilisateur` | **id_utilisateur** PK, nom, prenom, email UNIQUE, mot_de_passe_hash, role ENUM(`etudiant`,`professeur`,`admin`) |
 | `etudiant` | **#id_utilisateur** PK/FK, numero_etudiant UNIQUE, classe |
 | `professeur` | **#id_utilisateur** PK/FK, specialite |
 | `cours` | **id_cours** PK, nom_cours, coefficient DECIMAL(4,2), #id_professeur FK |
@@ -170,20 +171,16 @@ grade-management-system/
 │   ├── functions/
 │   │   ├── db.py               # connection helpers only: get_connection, run_query, run_one, run_change
 │   │   ├── add/                # create records (accounts, grades, enrolments, tables)
-│   │   ├── edit/               # update records (grades, session token)
-│   │   ├── remove/             # delete or clear records (enrolments, session, failed logins)
+│   │   ├── edit/               # update records (grades)
+│   │   ├── remove/             # delete or clear records (enrolments, failed logins)
 │   │   ├── get/                # read, find, and check records
 │   │   └── setup/              # wait_for_database.py (used when Docker starts)
 │   ├── templates/              # Jinja2 HTML templates (base layout, auth, student, professor, errors)
 │   └── static/                 # style.css and app.js, no CDN
-├── tests/                      # pytest (conftest.py + test files, including login rules)
 ├── entrypoint.sh               # wait for DB → create tables → seed → start Gunicorn (main:app)
 ├── Dockerfile                  # python:3.12-slim, non-root user, Gunicorn
 ├── docker-compose.yml          # services app + db, volume pgdata, healthcheck
-├── docker-compose.test.yml     # runs the tests in Docker with a throw-away PostgreSQL
 ├── requirements.txt            # pinned runtime dependencies
-├── requirements-dev.txt        # + pytest
-├── pytest.ini
 ├── .env.example                # template for .env
 ├── .dockerignore / .gitignore
 └── README.md
@@ -195,7 +192,6 @@ grade-management-system/
   hash is stored in `utilisateur.mot_de_passe_hash`.
 - **Same error message** for an unknown email and a wrong password.
 - **PC lock:** 3 failed logins on the same PC (`gms_pc` cookie, table `tentative_pc`) block that PC for 3 minutes. A correct password does not bypass the lock. Other PCs are not blocked.
-- **One active login:** login stores a random token in `utilisateur.jeton_session`. A second login replaces it, so the previous PC is logged out.
 - **Access control is done on the server** for every request (`check_access()` + queries filtered by the
   logged-in user). Hiding links in the page is never relied on.
 - **CSRF protection** on every form (Flask-WTF); logout is a POST with a CSRF token.
@@ -211,24 +207,9 @@ grade-management-system/
   credentials come from `.env` (never committed – see `.gitignore`).
 - The demo passwords are for the presentation only. Change them / disable `SEED_DEMO_DATA` for real use.
 
-## 10. Running the tests
-
-The tests need a PostgreSQL database (the tables of that database are deleted and re-created
-for every test, so never use your real one).
-
-```bash
-docker compose -f docker-compose.test.yml up --build --abort-on-container-exit --exit-code-from tests
-docker compose -f docker-compose.test.yml down -v
-```
-
-They cover password hashing, grade validation, login errors, the 3-attempt PC lock,
-one login per account, logout, the empty state, students seeing only their own grades,
-403 on professor pages for students, professors not being able to grade other professors'
-courses, CSRF, cookie flags and create/update of grades.
-
 ## Repository contents
 
 - `INSTALL.txt`: install on Ubuntu, commands only, plus how to update from an older version.
 - `RUN_ON_UBUNTU.md` / `RUN_ON_UBUNTU.txt`: longer step-by-step guide for an Ubuntu server.
-- `documents/`: planning, research, architecture, English [MCD](documents/mcd.png) and [MLD](documents/mld.png), [Grade Management System documentation](documents/Grade_Management_System_Documentation.docx) (Chapter 4 embeds both diagrams), ER diagram, function list, study guide, demo script, reflection.
+- `documents/`: `Grade_Management_System_Documentation.docx` (project write-up, chapters 1–6), `mcd.png` and `mld.png` (data models), `architecture_presentation.png` (deployment diagram), plus planning, research, the function list, study guide, demo script, and reflection.
 - `screenshots/`: screenshots of the website.

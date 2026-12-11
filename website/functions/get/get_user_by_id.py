@@ -6,7 +6,7 @@ from website.functions.db import run_one
 def get_user_by_id(id_utilisateur):
     return run_one(
         """SELECT id_utilisateur, nom, prenom, prenom || ' ' || nom AS nom_complet,
-                  email, mot_de_passe_hash, role, jeton_session
+                  email, mot_de_passe_hash, role
            FROM utilisateur
            WHERE id_utilisateur = %s""",
         (id_utilisateur,),

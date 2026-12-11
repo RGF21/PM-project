@@ -67,7 +67,7 @@ ls
 ```
 
 The folder contains the code (`main.py`, `website/`, ...), the Docker files, `documents/`
-(Word files, diagrams), `screenshots/`, and this guide.
+(`Grade_Management_System_Documentation.docx`, `mcd.png`, `mld.png`, `architecture_presentation.png`), `screenshots/`, and this guide.
 
 ## 3. Create the settings file `.env`
 
@@ -151,15 +151,6 @@ sudo docker compose up --build -d      # rebuild and start after you changed the
 Start automatically after a server reboot: the containers use `restart: unless-stopped` and Docker
 starts with Ubuntu, so nothing more is needed.
 
-## 7. Run the automatic tests
-
-The tests start their own throw-away PostgreSQL, run, and delete everything (29 tests should pass):
-
-```bash
-sudo docker compose -f docker-compose.test.yml up --build --abort-on-container-exit --exit-code-from tests
-sudo docker compose -f docker-compose.test.yml down -v
-```
-
 ## Update from an older version (keep your data)
 
 Use this if an older version is already installed in `~/PM-project-main`. The database and your
@@ -196,7 +187,7 @@ The new folder has the same name as the old one, so Docker uses the same databas
 are kept. The tables did not change between the versions. If your old folder has another name,
 use that name in step 2 and give the new folder the same name too.
 
-## 8. Problems?
+## 7. Problems?
 
 | Problem | What to do |
 |---|---|
@@ -206,7 +197,7 @@ use that name in step 2 and give the new folder the same name too.
 | You changed `POSTGRES_PASSWORD` after the first start and the app cannot connect | The database keeps the old password: `sudo docker compose down -v` then `sudo docker compose up --build -d` (this deletes the data). |
 | Something else | `sudo docker compose logs app` and `sudo docker compose logs db` show the error. |
 
-## 9. Remove everything (optional)
+## 8. Remove everything (optional)
 
 ```bash
 cd ~/PM-project-main
