@@ -87,7 +87,7 @@ Seeding is idempotent (it is skipped if the data already exists). Set `SEED_DEMO
 | Language / framework | Python 3.12, **Flask 3** with Jinja2 templates |
 | Application server | **Gunicorn** (3 workers) |
 | Database | **PostgreSQL 16** (official image) |
-| Database access | **psycopg 3** with plain SQL (no ORM). One query per file in `website/functions/` |
+| Database access | **psycopg 3** with plain SQL (no ORM). One query per file under `website/functions/` (`add/`, `edit/`, `remove/`, `get/`) |
 | Tables | `website/schema.sql` (plain SQL, run at start-up by `create_tables()`) |
 | Password hashing | **argon2-cffi** (Argon2id, random salt per password) |
 | CSRF protection | Flask-WTF `CSRFProtect` |
@@ -99,7 +99,7 @@ Seeding is idempotent (it is skipped if the data already exists). Set `SEED_DEMO
 ```
  Browser ──HTTP :8000──►  app container (python:3.12-slim, non-root)
                           entrypoint.sh: wait for DB → create tables → seed → gunicorn main:app
-                          Flask app  (main.py → website/app.py + website/functions/*.py)
+                          Flask app  (main.py → website/app.py + website/functions/{add,edit,remove,get}/*.py)
                                 │  plain SQL + psycopg 3
                                 ▼
                           db container (postgres:16)  ── volume pgdata
@@ -132,7 +132,7 @@ The database port is **not** published on the host: only the `app` container can
 | US05 | Grade details (course, evaluation, value, comment) | `website/app.py` `grade_detail()` |
 | US06 | Server-side access control | `website/auth.py` `check_access()` at the start of every protected page; queries always filtered by the logged-in student id; other students' grades → 404; not logged in → redirect to `/login` |
 | US07 | Professor login; students blocked from professor pages | same login page; every `/professor/*` route starts with `check_access(user, ROLE_PROFESSOR)` → **403** for students |
-| US08 | Professor views / searches students (clear message if none found) | `website/app.py` `students()` + `website/functions/get_students_of_professor.py` (search by name, number, email, class) |
+| US08 | Professor views / searches students (clear message if none found) | `website/app.py` `students()` + `website/functions/get/get_students_of_professor.py` (search by name, number, email, class) |
 | US09 | Professor creates a grade (validated, success message) | `website/app.py` `grade_new()`, `website/validation.py` |
 | US10 | Professor updates a grade (invalid values rejected) | `website/app.py` `grade_edit()` |
 | US11 | Success / error message after saving | flash messages in `base.html` |
@@ -146,7 +146,7 @@ created once per student/evaluation (then it is edited).
 
 ```
 grade-management-system/
-├── main.py                     # loads SQL functions from website/functions/ and exposes app
+├── main.py                     # get_function(name) searches website/functions/* and exposes app
 ├── website/
 │   ├── app.py                  # the Flask app: all the pages (routes), error pages, security headers
 │   ├── auth.py                 # password hashing (Argon2id), login state, access checks
@@ -155,9 +155,11 @@ grade-management-system/
 │   ├── schema.sql              # CREATE TABLE (the ER diagram / MLD + the login lock)
 │   ├── functions/
 │   │   ├── db.py               # connection helpers only: get_connection, run_query, run_one, run_change
-│   │   ├── add_grade.py        # one SQL function per file (same name as the file)
-│   │   ├── find_user_by_email.py
-│   │   └── ...                 # every other SQL function, same pattern
+│   │   ├── add/                # create records (accounts, grades, enrolments, tables)
+│   │   ├── edit/               # update records (grades, session token)
+│   │   ├── remove/             # delete or clear records (enrolments, session, failed logins)
+│   │   ├── get/                # read, find, and check records
+│   │   └── setup/              # wait_for_database.py (used when Docker starts)
 │   ├── templates/              # Jinja2 HTML templates (base layout, auth, student, professor, errors)
 │   └── static/                 # style.css and app.js, no CDN
 ├── tests/                      # pytest (conftest.py + test files, including login rules)

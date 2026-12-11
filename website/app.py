@@ -21,7 +21,8 @@ from website.validation import (
     check_comment, check_email, check_grade, check_new_password, check_text, to_int,
 )
 
-# Each name is one file in website/functions/. Example: add_grade.py
+# Each name is one file under website/functions/ (add, edit, remove, get).
+# Example: website/functions/add/add_grade.py
 add_enrolment = get_function("add_enrolment")
 add_failed_login = get_function("add_failed_login")
 add_grade = get_function("add_grade")

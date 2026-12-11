@@ -1,7 +1,7 @@
 """db.py - the PostgreSQL helpers shared by every SQL function.
 
 Only four functions live here: get_connection, run_query, run_one, run_change.
-Each real SQL function is its own file in this folder.
+Each real SQL function is its own file in a subfolder (add, edit, remove, get, setup).
 main.py loads those files with get_function(). It does not load this file.
 Values typed by users are always passed with %s placeholders (never
 glued into the SQL text), so SQL injection is not possible.
