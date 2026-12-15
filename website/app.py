@@ -10,7 +10,6 @@ import secrets
 from datetime import timedelta
 
 from flask import Flask, abort, flash, g, redirect, render_template, request, session, url_for
-from flask_wtf.csrf import CSRFError, CSRFProtect
 
 from main import get_function
 from website.auth import (
@@ -67,9 +66,6 @@ app.config["SESSION_COOKIE_HTTPONLY"] = True      # JavaScript cannot read the c
 app.config["SESSION_COOKIE_SAMESITE"] = "Lax"
 app.config["SESSION_COOKIE_SECURE"] = os.environ.get("SESSION_COOKIE_SECURE", "false") == "true"
 app.config["PERMANENT_SESSION_LIFETIME"] = timedelta(hours=1)
-
-# CSRF protection: every form must contain a secret token (see the templates).
-CSRFProtect(app)
 
 # The "gms_pc" cookie gives each PC (browser) a random id, used to count its
 # failed logins. It is separate from the session, because login empties the session.
@@ -665,9 +661,3 @@ def error_404(error):
 @app.errorhandler(500)
 def error_500(error):
     return render_template("errors/500.html"), 500
-
-
-# Error 400: the CSRF token of a form is missing or wrong.
-@app.errorhandler(CSRFError)
-def error_csrf(error):
-    return render_template("errors/400.html", reason=error.description), 400

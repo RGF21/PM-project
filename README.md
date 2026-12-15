@@ -90,7 +90,6 @@ Seeding is idempotent (it is skipped if the data already exists). Set `SEED_DEMO
 | Database access | **psycopg 3** with plain SQL (no ORM). One query per file under `website/functions/` (`add/`, `edit/`, `remove/`, `get/`) |
 | Tables | `website/schema.sql` (plain SQL, run at start-up by `create_tables()`) |
 | Password hashing | **argon2-cffi** (Argon2id, random salt per password) |
-| CSRF protection | Flask-WTF `CSRFProtect` |
 | Containers | **Docker Compose** – services `app` and `db`, named volume `pgdata` |
 
 ## 4. Architecture
@@ -142,7 +141,7 @@ The project write-up, chapters 1–6, with both diagrams in Chapter 4, is [Grade
 |---|---|---|
 | US01 | Student login (clear error on wrong credentials, password hidden, logout link) | `website/app.py` `login()`, `templates/auth/login.html`, logout button in `base.html` |
 | US02 | Student sees own grades grouped by course | `website/app.py` `my_grades()`, `templates/student/grades.html` |
-| US03 | Logout ends the session | `website/app.py` `logout()` + `website/auth.py` `log_user_out()` (`session.clear()`, POST + CSRF) |
+| US03 | Logout ends the session | `website/app.py` `logout()` + `website/auth.py` `log_user_out()` (`session.clear()`, POST) |
 | US04 | Message when there are no grades yet | `templates/student/grades.html` (try `sofia.student@school.lu`) |
 | US05 | Grade details (course, evaluation, value, comment) | `website/app.py` `grade_detail()` |
 | US06 | Server-side access control | `website/auth.py` `check_access()` at the start of every protected page; queries always filtered by the logged-in student id; other students' grades → 404; not logged in → redirect to `/login` |
@@ -194,7 +193,6 @@ grade-management-system/
 - **PC lock:** 3 failed logins on the same PC (`gms_pc` cookie, table `tentative_pc`) block that PC for 3 minutes. A correct password does not bypass the lock. Other PCs are not blocked.
 - **Access control is done on the server** for every request (`check_access()` + queries filtered by the
   logged-in user). Hiding links in the page is never relied on.
-- **CSRF protection** on every form (Flask-WTF); logout is a POST with a CSRF token.
 - **Session cookie**: signed with `SECRET_KEY` (from the environment), `HttpOnly`, `SameSite=Lax`,
   1-hour lifetime, new session on login (no session fixation). Set `SESSION_COOKIE_SECURE=true`
   when the site is served over HTTPS.

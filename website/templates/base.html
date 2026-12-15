@@ -54,7 +54,6 @@
         </span>
       </div>
       <form method="post" action="{{ url_for('logout') }}" class="inline">
-        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
         <button type="submit" class="link-button" id="logout">Log out</button>
       </form>
     </div>

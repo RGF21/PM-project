@@ -1,7 +1,7 @@
 GRADE MANAGEMENT SYSTEM - ALL FUNCTIONS
 ========================================
 
-The application has 76 functions, in 5 Python files.
+The application has 75 functions, in 5 Python files.
 
 app.py - the website: the pages and small helpers
 -------------------------------------------------
@@ -76,9 +76,6 @@ app.py - the website: the pages and small helpers
 
 24. def error_500(error)
    What it does: Error 500: unexpected error in our code.
-
-25. def error_csrf(error)
-   What it does: Error 400: the CSRF token of a form is missing or wrong.
 
 
 auth.py - passwords, who is logged in, who may open which page
