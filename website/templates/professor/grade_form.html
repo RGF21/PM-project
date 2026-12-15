@@ -14,7 +14,6 @@
     </dl>
   {% endif %}
   <form method="post" novalidate>
-    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
     {% if mode == 'new' %}
       <label for="id_evaluation">Evaluation</label>
       <select id="id_evaluation" name="id_evaluation" required>

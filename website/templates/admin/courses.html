@@ -30,7 +30,6 @@
         <td>{{ s.nom }} {{ s.prenom }}</td>
         <td class="num">
           <form method="post" action="{{ url_for('admin_enrolment_remove') }}" class="inline">
-            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
             <input type="hidden" name="id_etudiant" value="{{ s.id_utilisateur }}">
             <input type="hidden" name="id_cours" value="{{ c.id_cours }}">
             <button type="submit" class="button">Remove</button>
@@ -46,7 +45,6 @@
   {% endif %}
   {% set enrolled_ids = c.students|map(attribute='id_utilisateur')|list %}
   <form method="post" action="{{ url_for('admin_enrolment_add') }}" class="enrol-form">
-    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
     <input type="hidden" name="id_cours" value="{{ c.id_cours }}">
     <label for="enrol-{{ c.id_cours }}">Enrol a student</label>
     <div class="actions">
